@@ -460,9 +460,27 @@ cards), and `session_log.csv` in the app folder.
 ## Session start from your phone (optional)
 
 Tap an NFC tag with your iPhone and the PC opens Discord, starts an OBS
-recording (launching OBS if it isn't open) and launches the game. Off by
-default. WITNESS opens programs the way a desktop shortcut does; it doesn't
-touch the game process or send it any input.
+recording (launching OBS if it isn't open) and launches the game. It only
+ever records; nothing here can start a stream. Off by default. WITNESS opens
+programs the way a desktop shortcut does; it doesn't touch the game process
+or send it any input.
+
+Before it records, it checks the setup (switch: **Session start: check audio
++ video first**, on by default):
+
+- **Already recording?** It leaves the recording alone and skips the rest.
+- **Audio:** every audio source in OBS (Desktop Audio, Mic/Aux and any in
+  the current scene) is checked for mute, then listened to on OBS's meters
+  for `check_seconds` (default 2). Muted or no sources at all is a warning.
+  Quiet is only a note, since desktop audio is silent until the game starts.
+- **Video:** the same black-picture check START uses. A Display or Window
+  Capture showing black is a warning; Game Capture is black until the game
+  runs, so that's a note.
+- **Recording:** two seconds after it starts, it confirms OBS is writing
+  data to the file.
+
+It records anyway and tells you what's wrong. Set
+`record_if_checks_fail: false` if you'd rather it hold off.
 
 **On the PC**, in `config.yaml`:
 
@@ -492,14 +510,18 @@ Add a game by adding a line there and a tag for it on the phone.
    `http://<PC's Tailscale name or 100.x address>:8765/launch?game=marathon`.
 4. Tap the arrow on the action: **Method** POST, then under **Headers** add
    `X-Witness-Token` with your token as the value.
-5. Optional: add **Show Notification** with the action's output, so a refused
-   tap tells you why (`bad token`, `unknown game`).
+5. Add **Get Dictionary Value**, key `summary`, from Contents of URL.
+6. Add **Show Notification** with the Dictionary Value. You'll see e.g.
+   `MARATHON: recording. WARNING Mic/Aux is muted.`
 
-The phone needs Tailscale connected. Replies: `202` started, `200` with
-`repeat` for a second tap within 15 seconds (ignored), `401` bad token,
-`404` unknown game, `503` the switch is off. `GET /health` answers `{"ok": true}`
-when the PC is reachable. If nothing answers, check that Windows Firewall
-lets Python accept connections on the network Tailscale uses.
+The phone needs Tailscale connected. Replies: `200` done, with `summary`,
+`steps` and each check; `202` still setting up after `reply_wait_seconds`
+(default 25; the dashboard gets the result when it finishes); `200` with
+`repeat` for a second tap within 15 seconds (ignored); `401` bad token;
+`404` unknown game; `503` the switch is off. `GET /health` answers
+`{"ok": true}` when the PC is reachable. If nothing answers, check that
+Windows Firewall lets Python accept connections on the network Tailscale
+uses.
 
 **PC asleep?** WITNESS can't wake it: it isn't running yet. Wake-on-LAN has to
 come from something already on the home network (another always-on machine,

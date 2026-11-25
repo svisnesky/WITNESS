@@ -447,6 +447,10 @@ bonjour_discovery: true
 # Off by default. WITNESS opens programs the way a desktop shortcut does: it
 # never reads game memory or sends input to the game.
 session_start: false
+# Check before recording: warns when an audio source is muted or there is
+# none, when OBS's picture is black, and when OBS isn't writing a file. Only
+# ever starts a recording, never a stream. Also in the dashboard Settings.
+session_start_checks: true
 session_start_options:
   host: "tailscale"   # "tailscale" = this PC's Tailscale address only (falls
                       # back to 127.0.0.1 when Tailscale isn't running),
@@ -460,6 +464,10 @@ session_start_options:
   discord_path: ""    # empty = Discord's own launcher in %LOCALAPPDATA%\Discord
   obs_record: true    # start an OBS recording (launches OBS first if needed)
   launch_game: true   # launch the game named in the request
+  check_seconds: 2    # how long to listen to OBS's audio meters before recording
+  record_if_checks_fail: true   # a muted mic or black picture warns and records
+                                # anyway; false = don't record until it's fixed
+  reply_wait_seconds: 25        # the phone waits this long for the results
   games:              # name in the request -> steam:// link or full .exe path.
     marathon: ""      # e.g. "steam://rungameid/<app id>"; the App ID is the
                       # number in the game's Steam store page address

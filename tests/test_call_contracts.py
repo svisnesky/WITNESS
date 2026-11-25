@@ -115,7 +115,8 @@ def test_every_dashboard_setting_is_actually_read_by_the_app():
     sources = {}
     for name in ("main", "webserver", "match_reel", "montage", "shorts",
                  "exfil_stats", "encounters", "announcer", "tidy",
-                 "witness_report", "loot_goblin", "youtube_upload"):
+                 "witness_report", "loot_goblin", "youtube_upload",
+                 "session_start"):
         path = os.path.join(BASE, f"{name}.py")
         if os.path.exists(path):
             sources[name] = open(path, encoding="utf-8").read()

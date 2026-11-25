@@ -52,6 +52,7 @@ SETTINGS = {
     # NFC tag -> Discord + OBS recording + game (session_start.py). Off until
     # turned on; also needs session_start_options: token: in config.yaml.
     "session_start": (False, bool),
+    "session_start_checks": (True, bool),   # audio/video check before recording
 }
 
 # One-tap MODES: named bundles applied over the toggles above (through the
@@ -172,6 +173,7 @@ SETTINGS_META = [
     ("youtube_upload_shorts", "YouTube: Shorts (quota-heavy)"),
     ("play_sound", "PC beep on kill"),
     ("session_start", "Session start from phone (NFC)"),
+    ("session_start_checks", "Session start: check audio + video first"),
 ]
 
 # Hover labels for settings rows, shown the moment the pointer lands on the
@@ -180,6 +182,10 @@ SETTINGS_TIPS = {
     "session_start": "Lets a phone tap (NFC tag + Shortcut) open Discord, start "
                      "OBS recording and launch a game on this PC. Needs a token "
                      "in config.yaml; listens on Tailscale only by default.",
+    "session_start_checks": "Before a tap starts recording: warns about muted or "
+                            "missing audio sources and a black OBS picture, then "
+                            "confirms OBS is writing a file. Records anyway unless "
+                            "record_if_checks_fail is false. Never streams.",
 }
 
 
@@ -2538,7 +2544,7 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
     <h3>Music on reels</h3>
     <p>Drop an mp3 into the <code>music</code> folder next to the app and reels get a soundtrack automatically.</p>
     <h3>Session start from your phone</h3>
-    <p>Off until you turn it on. Tap an NFC tag with your iPhone and this PC opens Discord, starts an OBS recording and launches the game the tag names. The tag runs a Shortcuts automation that sends one request to WITNESS over Tailscale.</p>
+    <p>Off until you turn it on. Tap an NFC tag with your iPhone and this PC opens Discord, starts an OBS recording (never a stream) and launches the game the tag names. Before recording it checks that no audio source is muted and OBS isn&rsquo;t showing a black picture, then tells your phone what passed. The tag runs a Shortcuts automation that sends one request to WITNESS over Tailscale.</p>
     <p class="m">Set it up in <code>config.yaml</code> under <code>session_start_options</code>: a token (16+ characters) and the game&rsquo;s <code>steam://</code> link. README &rarr; Session start has the Shortcut steps. A repeat tap within 15 seconds is ignored, and WITNESS only launches games listed there.</p>
     <h3>Settings</h3>
     <p>Every toggle applies to the running session immediately &mdash; no restart, no config file editing.</p>

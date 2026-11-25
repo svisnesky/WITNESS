@@ -19,9 +19,10 @@ The first version meant for people other than its author.
 - Optional YouTube auto-upload (all off by default), teachable game profiles,
   and a self-updater.
 - Optional session start from your phone (off by default): an NFC tag and a
-  Shortcut open Discord, start an OBS recording and launch the game. Token
-  required, Tailscale-only by default, and it only launches games listed in
-  `config.yaml`.
+  Shortcut open Discord, start an OBS recording (never a stream) and launch
+  the game. It checks mutes, audio meters and the picture first and reports
+  pass/fail to the phone. Token required, Tailscale-only by default, and it
+  only launches games listed in `config.yaml`.
 
 **Getting ready for strangers**
 - Setup: the installer checks that it really finished, picks Python 3.12 over

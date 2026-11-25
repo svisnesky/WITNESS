@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from typing import List, Optional
 
 # How deep get_scene_input_kinds follows nested scenes / groups. Real setups
@@ -218,6 +219,92 @@ class OBSClient:
                 self._client.start_record()
             return True
         return bool(self._call(go, default=False, label="start recording"))
+
+    def record_status(self) -> Optional[dict]:
+        """{'active': bool, 'bytes': int} for the RECORD output (not streaming,
+        not the Replay Buffer), or None when OBS couldn't be asked."""
+        def go():
+            st = self._client.get_record_status()
+            return {"active": bool(getattr(st, "output_active", False)),
+                    "bytes": int(getattr(st, "output_bytes", 0) or 0)}
+        return self._call(go, None, "record status")
+
+    def audio_inputs(self) -> Optional[List[dict]]:
+        """[{'name': str, 'muted': bool}] for every audio source that ends up in
+        a recording: the global devices from Settings > Audio (Desktop Audio,
+        Mic/Aux) and each visible source in the program scene that has audio.
+        A source with no audio is skipped (OBS refuses GetInputMute for it).
+        None when OBS couldn't be asked."""
+        refused = _request_error()
+
+        def go():
+            names = []
+            special = self._client.get_special_inputs()
+            for key in ("desktop1", "desktop2", "mic1", "mic2", "mic3", "mic4"):
+                n = getattr(special, key, None)
+                if n and n not in names:
+                    names.append(n)
+            scene = _scene_name(self._client.get_current_program_scene())
+            if scene:
+                items = getattr(self._client.get_scene_item_list(scene),
+                                "scene_items", None) or []
+                for it in items:
+                    if (isinstance(it, dict) and it.get("sceneItemEnabled") is not False
+                            and it.get("inputKind") and it.get("sourceName")
+                            and it["sourceName"] not in names):
+                        names.append(it["sourceName"])
+            out = []
+            for n in names:
+                try:
+                    muted = getattr(self._client.get_input_mute(n), "input_muted", None)
+                except refused:
+                    continue               # no audio on this source
+                if muted is not None:
+                    out.append({"name": n, "muted": bool(muted)})
+            return out
+        return self._call(go, None, "audio inputs")
+
+    def sample_audio_levels(self, names, seconds: float = 2.0) -> Optional[dict]:
+        """{input name: loudest peak (0-1, after OBS's volume fader)} over
+        `seconds`, read from OBS's own volume meters (the InputVolumeMeters
+        event, which needs a second, event-only connection). An input OBS sent
+        no meter for maps to 0.0. None when the meters couldn't be read."""
+        want = set(names or [])
+        if not want:
+            return {}
+        peaks = {n: 0.0 for n in want}
+        try:
+            import obsws_python as obs
+            from obsws_python.subs import Subs
+            _quiet_obsws_logger()
+            ev = obs.EventClient(host=self.host, port=self.port,
+                                 password=self.password, timeout=5,
+                                 subs=Subs.INPUTVOLUMEMETERS)
+        except Exception as e:
+            print(f"OBS volume meters unavailable: {e}")
+            return None
+
+        def on_input_volume_meters(data):
+            for inp in getattr(data, "inputs", None) or []:
+                n = inp.get("inputName") if isinstance(inp, dict) else None
+                if n not in peaks:
+                    continue
+                for ch in inp.get("inputLevelsMul") or []:
+                    try:
+                        peaks[n] = max(peaks[n], float(ch[1]))
+                    except (TypeError, ValueError, IndexError):
+                        pass
+
+        try:
+            ev.callback.register(on_input_volume_meters)
+            time.sleep(max(0.5, float(seconds)))
+        finally:
+            try:
+                ev.base_client.ws.close()
+                ev.worker.join(timeout=2)
+            except Exception:
+                pass
+        return peaks
 
     def replay_buffer_active(self) -> Optional[bool]:
         """True/False if known, None if the status couldn't be read."""
@@ -494,6 +581,15 @@ class DryRunOBS:
 
     def start_record(self) -> bool:
         return True
+
+    def record_status(self):
+        return None
+
+    def audio_inputs(self):
+        return None
+
+    def sample_audio_levels(self, names, seconds: float = 2.0):
+        return None
 
     def recover_replay_buffer(self) -> bool:
         return False

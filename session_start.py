@@ -49,7 +49,15 @@ DEFAULTS = {
     "obs_record": True,
     "launch_game": True,
     "games": {},
+    # Before StartRecord: audio sources muted or silent, OBS's picture black.
+    # The on/off switch is the top-level session_start_checks (dashboard).
+    "check_seconds": 2.0,          # how long to watch the audio meters
+    "record_if_checks_fail": True,  # warn and record anyway (false = don't record)
+    "reply_wait_seconds": 25,       # how long the phone's request waits for results
 }
+
+# A peak below this (about -60 dB, after OBS's volume fader) reads as silent.
+SIGNAL_FLOOR = 0.001
 
 MIN_TOKEN = 16
 TOKEN_HEADER = "X-Witness-Token"
@@ -68,6 +76,11 @@ MAX_BODY = 4096
 
 def enabled(cfg) -> bool:
     return bool((cfg or {}).get("session_start", False))
+
+
+def checks_enabled(cfg) -> bool:
+    """The audio/video check before recording. On unless switched off."""
+    return bool((cfg or {}).get("session_start_checks", True))
 
 
 def options(cfg) -> dict:
@@ -229,18 +242,107 @@ def _default_run(cmd: List[str]) -> None:
                      creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
 
-def _default_obs_record(cfg) -> str:
-    """Make sure OBS is open, connect, start recording. Returns '' on success
-    or the reason it didn't. Uses the same launch + connect code as START."""
+def _check(name, status, detail):
+    return {"check": name, "status": status, "detail": detail}
+
+
+def _video_checks(obs) -> List[dict]:
+    """Is OBS's program scene showing a picture? Same test as START's
+    black-capture check (blackcheck.py)."""
+    import blackcheck
+    res = blackcheck.check_obs_capture(obs)
+    if not res.get("ok"):
+        return [_check("video", "info", f"not checked: {res.get('reason')}")]
+    if not res.get("blank"):
+        return [_check("video", "ok", "OBS is showing a picture")]
+    scene = res.get("scene")
+    if scene == "hook_only":
+        return [_check("video", "info",
+                       "black until the game is running (Game/Window Capture)")]
+    if scene == "no_capture":
+        return [_check("video", "warn", "no visible capture source in the OBS scene")]
+    return [_check("video", "warn", "OBS's picture is black (re-pick the display)")]
+
+
+def _audio_checks(obs, seconds: float) -> List[dict]:
+    """Every audio source that will be in the recording: muted, live, or
+    quiet. Quiet is a note, not a warning: a mic you aren't talking into and
+    desktop audio before the game starts are both silent and both fine."""
+    inputs = obs.audio_inputs()
+    if inputs is None:
+        return [_check("audio", "info", "not checked: OBS didn't list its audio sources")]
+    if not inputs:
+        return [_check("audio", "warn", "no audio sources in OBS: the recording will be silent")]
+    live = [i["name"] for i in inputs if not i["muted"]]
+    levels = obs.sample_audio_levels(live, seconds) if live else {}
+    out = []
+    for i in inputs:
+        n = i["name"]
+        if i["muted"]:
+            out.append(_check(n, "warn", f"{n} is muted"))
+        elif levels is None:
+            out.append(_check(n, "ok", f"{n} on (meters not readable)"))
+        elif levels.get(n, 0.0) >= SIGNAL_FLOOR:
+            out.append(_check(n, "ok", f"{n} has sound"))
+        else:
+            out.append(_check(n, "info", f"{n} is quiet"))
+    return out
+
+
+def record_with_checks(obs, cfg, sleep: Callable[[float], None] = time.sleep) -> dict:
+    """Check audio and video, start a RECORDING (never streaming), and confirm
+    OBS is writing a file. Returns {'error': '' or why not recording,
+    'checks': [...]}. A recording that is already running is left alone and
+    not re-checked, so a second tap can't disturb it."""
+    opts = options(cfg)
+    st = obs.record_status()
+    if st and st.get("active"):
+        return {"error": "", "checks": [
+            _check("recording", "ok", "already recording, left it alone")]}
+    checks: List[dict] = []
+    run = checks_enabled(cfg)
+    if run:
+        try:
+            checks += _video_checks(obs)
+        except Exception as e:
+            checks.append(_check("video", "info", f"not checked: {e}"))
+        try:
+            checks += _audio_checks(obs, float(opts.get("check_seconds") or 2.0))
+        except Exception as e:
+            checks.append(_check("audio", "info", f"not checked: {e}"))
+    warns = [c["detail"] for c in checks if c["status"] == "warn"]
+    if warns and not opts.get("record_if_checks_fail", True):
+        return {"error": "not recording: " + "; ".join(warns), "checks": checks}
+    if not obs.start_record():
+        return {"error": "OBS refused to start recording "
+                         "(check Settings > Output > Recording)", "checks": checks}
+    if run:
+        sleep(2.0)
+        st = obs.record_status()
+        if st is None:
+            checks.append(_check("recording", "info", "started; couldn't confirm"))
+        elif not st.get("active"):
+            return {"error": "OBS stopped recording right away (check the "
+                             "recording path in Settings > Output)", "checks": checks}
+        elif st.get("bytes", 0) <= 0:
+            checks.append(_check("recording", "warn", "recording, but no data written yet"))
+        else:
+            checks.append(_check("recording", "ok", "recording and writing to disk"))
+    return {"error": "", "checks": checks}
+
+
+def _default_obs_record(cfg) -> dict:
+    """Make sure OBS is open, connect, check, start recording. Uses the same
+    launch + connect code as START."""
     import main as app
     from obs_client import OBSClient
     obs_cfg = cfg.get("obs", {}) or {}
     try:
         status = app._ensure_obs_running(cfg)
     except RuntimeError as e:
-        return str(e)
+        return {"error": str(e), "checks": []}
     if status == "not_found":
-        return app.OBS_NOT_FOUND
+        return {"error": app.OBS_NOT_FOUND, "checks": []}
     obs = OBSClient(
         host=obs_cfg.get("host", "localhost"),
         port=obs_cfg.get("port", 4455),
@@ -250,13 +352,33 @@ def _default_obs_record(cfg) -> str:
     )
     try:
         app._connect_obs(obs, status, raw_password=obs_cfg.get("password", ""))
-        if not obs.start_record():
-            return "OBS refused to start recording (check Settings > Output > Recording)"
-        return ""
+        return record_with_checks(obs, cfg)
     except RuntimeError as e:
-        return str(e)
+        return {"error": str(e), "checks": []}
     finally:
         obs.close()
+
+
+def summarize(result: dict) -> str:
+    """One line for the phone notification and the dashboard feed."""
+    game = str(result.get("game") or "").upper() or "SESSION"
+    parts, notes = [], []
+    for st in result.get("steps", []):
+        if st["step"] == "obs_record":
+            parts.append("recording" if st["ok"] else f"NOT recording ({st['detail']})")
+            for c in st.get("checks", []):
+                if c["status"] == "warn":
+                    parts.append(f"WARNING {c['detail']}")
+                elif c["status"] == "info":
+                    notes.append(c["detail"])
+        elif not st["ok"]:
+            parts.append(f"{st['step']} failed ({st['detail']})")
+    if not parts:
+        parts.append("started")
+    line = f"{game}: " + ". ".join(parts) + "."
+    if notes:
+        line += " Note: " + "; ".join(notes) + "."
+    return line
 
 
 class Launcher:
@@ -280,11 +402,21 @@ class Launcher:
         steps = []
 
         def step(name, fn):
+            checks = None
             try:
-                why = fn() or ""
+                out = fn()
+                if isinstance(out, dict):          # obs_record: error + checks
+                    why, checks = out.get("error") or "", out.get("checks") or []
+                else:
+                    why = out or ""
             except Exception as e:
                 why = f"{type(e).__name__}: {e}"
-            steps.append({"step": name, "ok": not why, "detail": why})
+            entry = {"step": name, "ok": not why, "detail": why}
+            if checks is not None:
+                entry["checks"] = checks
+                for c in checks:
+                    print(f"  [session start]   {c['status']:>4}  {c['detail']}")
+            steps.append(entry)
             print(f"  [session start] {name}: {'ok' if not why else why}")
 
         if opts.get("discord"):
@@ -310,22 +442,29 @@ class Launcher:
                 return ""
             step("game", launch)
         ok = all(s["ok"] for s in steps)
+        result = {"ok": ok, "game": game, "steps": steps}
+        result["summary"] = summarize(result)
+        print(f"  [session start] {result['summary']}")
         if self.notify:
             try:
                 bad = [s["step"] for s in steps if not s["ok"]]
-                self.notify(f"Session start: {game}" +
-                            (f" ({', '.join(bad)} failed)" if bad else ""))
+                warns = sum(1 for s in steps for c in s.get("checks", [])
+                            if c["status"] == "warn")
+                tail = (f"{', '.join(bad)} failed" if bad else
+                        f"{warns} warning{'s' * (warns != 1)}" if warns else "ok")
+                self.notify(f"Session start {game}: {tail}")
             except Exception:
                 pass
-        return {"ok": ok, "game": game, "steps": steps}
+        return result
 
 
 class Listener:
     """The HTTP side. POST /launch  (header X-Witness-Token, game in the query
     string ?game=marathon or a JSON body {"game": "marathon"}).
 
-    202 started | 200 repeat tap ignored | 401 bad token | 404 unknown game |
-    429 too many bad tokens. GET /health answers 200 with no details, so a
+    200 done (with every step's result and a one-line "summary") | 202 still
+    running after reply_wait_seconds | 200 + repeat for a repeat tap |
+    401 bad token | 404 unknown game | 429 too many bad tokens | 503 off. GET /health answers 200 with no details, so a
     Shortcut can check the PC is reachable."""
 
     def __init__(self, cfg_fn: Callable[[], dict], launcher: Launcher,
@@ -352,9 +491,11 @@ class Listener:
         opts = options(cfg)
         with self._lock:
             if now < self._locked_until:
-                return 429, {"ok": False, "error": "too many bad tokens, wait a minute"}
+                return 429, {"ok": False, "error": "too many bad tokens, wait a minute",
+                             "summary": "WITNESS: too many bad tokens, try again in a minute."}
             if not enabled(cfg):
-                return 503, {"ok": False, "error": "session start is off in WITNESS"}
+                return 503, {"ok": False, "error": "session start is off in WITNESS",
+                             "summary": "WITNESS: session start is switched off."}
             if not token_ok(token, opts.get("token")):
                 self._bad = [t for t in self._bad if now - t < BAD_TOKEN_WINDOW]
                 self._bad.append(now)
@@ -363,15 +504,20 @@ class Listener:
                     self._bad = []
                     print("  [session start] too many bad tokens - refusing "
                           "requests for a minute")
-                return 401, {"ok": False, "error": "bad token"}
+                return 401, {"ok": False, "error": "bad token",
+                             "summary": "WITNESS: wrong token in the Shortcut."}
             game = (game or "").strip().lower()
             if not _GAME_NAME.match(game) or game not in (opts.get("games") or {}):
-                return 404, {"ok": False, "error": "unknown game"}
+                return 404, {"ok": False, "error": "unknown game",
+                             "summary": f"WITNESS: {game[:32] or 'no game'} isn't in config.yaml games."}
             last = self._last.get(game)
             if self._busy or (last is not None and now - last < REPEAT_SECONDS):
-                return 200, {"ok": True, "game": game, "repeat": True}
+                return 200, {"ok": True, "game": game, "repeat": True,
+                             "summary": f"{game.upper()}: already starting from the last tap."}
             self._last[game] = now
             self._busy = True
+
+        done = threading.Event()
 
         def work():
             try:
@@ -379,12 +525,25 @@ class Listener:
             finally:
                 with self._lock:
                     self._busy = False
+                done.set()
 
         if self.background:
             threading.Thread(target=work, daemon=True).start()
+            try:
+                wait = float(opts.get("reply_wait_seconds") or 0)
+            except (TypeError, ValueError):
+                wait = DEFAULTS["reply_wait_seconds"]
+            done.wait(max(0.0, min(wait, 55.0)))
         else:
             work()
-        return 202, {"ok": True, "game": game, "started": True}
+        res = self.last_result if done.is_set() else None
+        if res is None:
+            # Still going (OBS taking its time to open). The phone gets an
+            # answer now; the full result lands in the WITNESS feed and log.
+            return 202, {"ok": True, "game": game, "started": True,
+                         "summary": f"{game.upper()}: started, still setting up. "
+                                    "Results will show in WITNESS."}
+        return 200, dict(res, started=True)
 
     # --- HTTP ---
     def start(self, host: str, port: int):
