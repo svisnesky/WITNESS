@@ -491,15 +491,30 @@ session_start_options:
   port: 8765
   token: "paste-a-long-random-string-here"
   games:
-    marathon: "steam://rungameid/<app id>"   # the number in the Steam store page address
+    marathon:
+      target: "steam://rungameid/<app id>"   # the number in the Steam store page address
+      discord: true
+      obs_record: true                       # includes the audio/video check
+      launch: true
+    phantom_blade_zero:                      # launch only: no Discord, no recording
+      target: "steam://rungameid/<app id>"
+      discord: false
+      obs_record: false
+      launch: true
 ```
+
+Each game gets its own rules, so one tag can set up a full recording session
+and another just starts a game. A switch left out of a game's block follows
+the `discord`, `obs_record` and `launch_game` switches above it, and a plain
+`marathon: "steam://..."` line still works and uses those switches. With the
+Mac mini relay, every tag wakes the PC first, whatever its rules.
 
 If `token` is empty or shorter than 16 characters the listener stays off and
 the log prints a random token you can paste in. The dashboard's Settings also
 has a **Session start from phone (NFC)** switch once the options are filled
-in. Every step can be switched off on its own (`discord`, `obs_record`,
-`launch_game`), and a request can only launch a game listed under `games:`.
-Add a game by adding a line there and a tag for it on the phone.
+in. A request can only launch a game listed under `games:`. Add a game by adding
+a block there and a tag for it on the phone, with `?game=` set to the
+block's name (e.g. `?game=phantom_blade_zero`).
 
 **On the iPhone** (Shortcuts app, one automation per tag):
 

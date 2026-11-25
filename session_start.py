@@ -9,8 +9,10 @@ POSTs to /launch with the shared token and a game name, and WITNESS:
   2. starts OBS recording (launching OBS first if it isn't open), and
   3. launches the game: a steam:// link or an .exe path from the games: map.
 
-Each of the three steps has its own switch. Unknown game names are refused, so
-a request can only launch what config.yaml already lists.
+Each of the three steps has its own switch, and each game can override them
+(a game you only want launched skips Discord and recording). Unknown game
+names are refused, so a request can only launch what config.yaml already
+lists.
 
 What it never does: read or write game memory, send input to the game, or
 press anything in it. It opens programs the same way a desktop shortcut does.
@@ -221,12 +223,43 @@ def resolve_host(value, ts_lookup: Callable[[], str] = tailscale_ip) -> str:
     return "127.0.0.1"
 
 
+STEP_KEYS = ("discord", "obs_record", "launch")
+
+
+def game_rules(opts: dict, game: str) -> Optional[dict]:
+    """What a tap for this game does: {"target", "discord", "obs_record",
+    "launch"}, or None when the game isn't listed. A games: entry is either
+    just the launch target (every step follows the switches above it), or a
+    block with its own switches, e.g. launch only:
+
+        phantom_blade_zero:
+          target: "steam://rungameid/<app id>"
+          discord: false
+          obs_record: false     # also skips the audio/video check
+    """
+    if not _GAME_NAME.match(game or ""):
+        return None
+    games = opts.get("games") or {}
+    if game not in games:
+        return None
+    raw = games.get(game)
+    rules = {"target": "", "discord": bool(opts.get("discord")),
+             "obs_record": bool(opts.get("obs_record")),
+             "launch": bool(opts.get("launch_game"))}
+    if isinstance(raw, dict):
+        rules["target"] = str(raw.get("target") or "").strip()
+        for key in STEP_KEYS:
+            if key in raw:
+                rules[key] = bool(raw[key])
+    elif raw:
+        rules["target"] = str(raw).strip()
+    return rules
+
+
 def game_target(opts: dict, game: str) -> str:
     """The launch target configured for a game, or '' (unknown or blank)."""
-    if not _GAME_NAME.match(game or ""):
-        return ""
-    t = (opts.get("games") or {}).get(game)
-    return str(t).strip() if t else ""
+    rules = game_rules(opts, game)
+    return rules["target"] if rules else ""
 
 
 def target_problem(target: str) -> str:
@@ -398,7 +431,7 @@ def _default_obs_record(cfg) -> dict:
 
 def summarize(result: dict) -> str:
     """One line for the phone notification and the dashboard feed."""
-    game = str(result.get("game") or "").upper() or "SESSION"
+    game = str(result.get("game") or "").replace("_", " ").upper() or "SESSION"
     parts, notes = [], []
     for st in result.get("steps", []):
         if st["step"] == "obs_record":
@@ -411,7 +444,8 @@ def summarize(result: dict) -> str:
         elif not st["ok"]:
             parts.append(f"{st['step']} failed ({st['detail']})")
     if not parts:
-        parts.append("started")
+        launched = any(st["step"] == "game" for st in result.get("steps", []))
+        parts.append("launching" if launched else "started")
     line = f"{game}: " + ". ".join(parts) + "."
     if notes:
         line += " Note: " + "; ".join(notes) + "."
@@ -456,7 +490,8 @@ class Launcher:
             steps.append(entry)
             print(f"  [session start] {name}: {'ok' if not why else why}")
 
-        if opts.get("discord"):
+        rules = game_rules(opts, game) or {k: False for k in STEP_KEYS}
+        if rules["discord"]:
             def discord():
                 cmd = _discord_command(opts)
                 if cmd:
@@ -464,11 +499,11 @@ class Launcher:
                 else:
                     self.open_fn("discord://")
             step("discord", discord)
-        if opts.get("obs_record"):
+        if rules["obs_record"]:
             step("obs_record", lambda: self.obs_record_fn(cfg))
-        if opts.get("launch_game"):
+        if rules["launch"]:
             def launch():
-                target = game_target(opts, game)
+                target = rules["target"]
                 why = target_problem(target)
                 if why:
                     return f"{game}: {why}"

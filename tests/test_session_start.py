@@ -161,6 +161,70 @@ def test_each_step_has_its_own_switch():
     assert c.log == [("open", "steam://rungameid/123")]
 
 
+def test_each_game_has_its_own_rules():
+    c = _Calls()
+    cfg = _cfg(games={
+        "marathon": {"target": "steam://rungameid/123", "discord": True,
+                     "obs_record": True, "launch": True},
+        "phantom_blade_zero": {"target": "steam://rungameid/456",
+                               "discord": False, "obs_record": False, "launch": True}})
+    res = ss.Launcher(lambda: cfg, c.open, c.run, c.obs).run("phantom_blade_zero")
+    assert [s["step"] for s in res["steps"]] == ["game"]
+    assert c.log == [("open", "steam://rungameid/456")]
+    assert res["summary"] == "PHANTOM BLADE ZERO: launching."
+    c.log.clear()
+    res = ss.Launcher(lambda: cfg, c.open, c.run, c.obs).run("marathon")
+    assert [s["step"] for s in res["steps"]] == ["discord", "obs_record", "game"]
+
+
+def test_a_game_block_without_switches_follows_the_global_ones():
+    c = _Calls()
+    cfg = _cfg(discord=False, games={"marathon": {"target": "steam://rungameid/123"}})
+    res = ss.Launcher(lambda: cfg, c.open, c.run, c.obs).run("marathon")
+    assert [s["step"] for s in res["steps"]] == ["obs_record", "game"]
+
+
+def test_a_game_can_turn_a_step_on_that_is_off_globally():
+    c = _Calls()
+    cfg = _cfg(obs_record=False, games={"marathon": {"target": "steam://rungameid/123",
+                                                     "obs_record": True}})
+    res = ss.Launcher(lambda: cfg, c.open, c.run, c.obs).run("marathon")
+    assert "obs_record" in [s["step"] for s in res["steps"]]
+
+
+def test_launch_only_game_never_touches_obs_or_its_checks():
+    class NoOBS:
+        def __getattr__(self, name):
+            raise AssertionError(f"OBS touched: {name}")
+    c = _Calls()
+    cfg = _cfg(games={"pbz": {"target": "steam://rungameid/456",
+                              "discord": False, "obs_record": False}})
+    res = ss.Launcher(lambda: cfg, c.open, c.run,
+                      lambda _c: ss.record_with_checks(NoOBS(), _c)).run("pbz")
+    assert res["ok"] and [s["step"] for s in res["steps"]] == ["game"]
+
+
+def test_game_rules_shapes():
+    opts = ss.options(_cfg(games={"a": "steam://rungameid/1", "b": {"launch": False},
+                                  "c": None}))
+    assert ss.game_rules(opts, "a") == {"target": "steam://rungameid/1", "discord": True,
+                                        "obs_record": True, "launch": True}
+    assert ss.game_rules(opts, "b")["launch"] is False
+    assert ss.game_rules(opts, "c")["target"] == ""
+    assert ss.game_rules(opts, "missing") is None
+    assert ss.game_rules(opts, "../x") is None
+
+
+def test_shipped_config_has_marathon_full_and_phantom_blade_zero_launch_only():
+    import yaml
+    with open(os.path.join(BASE, "config.yaml"), encoding="utf-8") as f:
+        games = yaml.safe_load(f)["session_start_options"]["games"]
+    assert games["marathon"] == {"target": "", "discord": True, "obs_record": True,
+                                 "launch": True}
+    assert games["phantom_blade_zero"] == {"target": "", "discord": False,
+                                           "obs_record": False, "launch": True}
+
+
 def test_a_blank_game_target_is_reported_not_guessed():
     c = _Calls()
     cfg = _cfg(games={"marathon": ""})
@@ -512,3 +576,18 @@ def test_obs_client_reads_peaks_from_the_volume_meter_event(monkeypatch):
     c = obs_client.OBSClient()
     assert c.sample_audio_levels(["Mic/Aux", "Desktop Audio"], 2.0) == {
         "Mic/Aux": 0.04, "Desktop Audio": 0.0}
+
+
+def test_listener_launch_only_tag_over_http():
+    c = _Calls()
+    cfg = _cfg(games={"phantom_blade_zero": {"target": "steam://rungameid/456",
+                                             "discord": False, "obs_record": False}})
+    lis = _listener(cfg, c)
+    try:
+        code, body = _post(lis, "/launch?game=phantom_blade_zero")
+        assert code == 200 and body["ok"]
+        assert body["summary"] == "PHANTOM BLADE ZERO: launching."
+        assert c.log == [("open", "steam://rungameid/456")]
+        assert _post(lis, "/launch?game=marathon")[0] == 404
+    finally:
+        lis.stop()

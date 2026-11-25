@@ -468,9 +468,23 @@ session_start_options:
   record_if_checks_fail: true   # a muted mic or black picture warns and records
                                 # anyway; false = don't record until it's fixed
   reply_wait_seconds: 25        # the phone waits this long for the results
-  games:              # name in the request -> steam:// link or full .exe path.
-    marathon: ""      # e.g. "steam://rungameid/<app id>"; the App ID is the
-                      # number in the game's Steam store page address
+  games:              # name in the request (?game=...) -> what that tag does.
+                      # target: a steam:// link or full .exe path, e.g.
+                      # "steam://rungameid/<app id>"; the App ID is the number
+                      # in the game's Steam store page address. discord /
+                      # obs_record / launch: true or false for this game (left
+                      # out = the switches above). obs_record: false also skips
+                      # the audio/video check.
+    marathon:
+      target: ""
+      discord: true
+      obs_record: true
+      launch: true
+    phantom_blade_zero: # wakes the PC (with the Mac mini relay) and launches only
+      target: ""
+      discord: false
+      obs_record: false
+      launch: true
 
 # --- Logging ---
 session_log: "session_log.csv"
