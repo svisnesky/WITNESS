@@ -2835,8 +2835,22 @@ def _configure_announcer(cfg) -> None:
         print(f"  [announcer] could not apply tts_online: {e}")
 
 
+def _start_session_listener(cfg) -> None:
+    """The NFC session-start listener (session_start.py), when session_start
+    is on. Idempotent: the window app also calls it at launch, before START.
+    Never fatal: a session must start even if the listener can't."""
+    try:
+        import session_start
+        session_start.sync(
+            cfg, notify=lambda m: _web_state is not None and _web_state.notice(m, "alert"))
+    except Exception as e:
+        print(f"  [session start] skipped: {e}")
+
+
 def _run_live_inner(cfg: dict, dry_run: bool = False, stop_event=None, on_count=None):
     _configure_announcer(cfg)
+    if not dry_run:
+        _start_session_listener(cfg)
     det, mode = build_detector(cfg)
 
     from ocr import OCREngine

@@ -207,6 +207,18 @@ class OBSClient:
         self.recover_replay_buffer()
         return False
 
+    def start_record(self) -> bool:
+        """Start a full OBS recording (Output > Recording, not the Replay
+        Buffer). True when OBS is recording afterwards, including when it
+        already was: a second NFC tap must not stop a recording, and
+        StartRecord on an active output is refused by OBS anyway."""
+        def go():
+            status = self._client.get_record_status()
+            if not getattr(status, "output_active", False):
+                self._client.start_record()
+            return True
+        return bool(self._call(go, default=False, label="start recording"))
+
     def replay_buffer_active(self) -> Optional[bool]:
         """True/False if known, None if the status couldn't be read."""
         return self._call(
@@ -478,6 +490,9 @@ class DryRunOBS:
         print(f"[dry-run] set_counter({count})")
 
     def replay_buffer_active(self):
+        return True
+
+    def start_record(self) -> bool:
         return True
 
     def recover_replay_buffer(self) -> bool:

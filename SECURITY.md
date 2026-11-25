@@ -120,6 +120,26 @@ github.com/svisnesky/WITNESS/commits/main and double-click
 **`Update WITNESS.bat`** (or `git pull` if you cloned the repo). While this is
 off, launches and the dashboard's **Check for update** button don't update.
 
+## Session start listener (off by default)
+
+With `session_start: true`, WITNESS opens a second listener (port 8765 unless
+you change it) so an NFC tag on your phone can start a play session: it opens
+Discord, starts an OBS recording and launches a game. It is a separate server
+from the dashboard and works differently on purpose:
+
+- **It needs a token.** Every request must carry `X-Witness-Token` (or
+  `Authorization: Bearer`) matching `session_start_options: token:`, 16+
+  characters, compared in constant time. With no token the listener does not
+  start. Ten wrong tokens in a minute lock it for a minute.
+- **It binds to your Tailscale address by default**, so only devices on your
+  tailnet reach it; with no Tailscale address it binds 127.0.0.1. It listens on
+  every network only if you type `host: "0.0.0.0"`.
+- **It launches only what `config.yaml` lists.** The request names a game; an
+  unlisted name is refused, and a listed one must be a `steam://` link or an
+  existing `.exe`. No path, command or URL from the request is ever opened.
+- It makes no outbound connection besides OBS on `localhost` (the same
+  connection START uses), and it never reads game memory or sends input.
+
 ## What was checked, and how
 
 Run these yourself; they're the same commands used to produce this document.

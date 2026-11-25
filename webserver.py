@@ -49,6 +49,9 @@ SETTINGS = {
     "youtube_upload_session_reel": (False, bool),  # auto-upload session reel
     "youtube_upload_match_reels": (False, bool),   # auto-upload each match reel
     "youtube_upload_shorts": (False, bool),        # auto-upload each Short
+    # NFC tag -> Discord + OBS recording + game (session_start.py). Off until
+    # turned on; also needs session_start_options: token: in config.yaml.
+    "session_start": (False, bool),
 }
 
 # One-tap MODES: named bundles applied over the toggles above (through the
@@ -168,7 +171,16 @@ SETTINGS_META = [
     ("youtube_upload_match_reels", "YouTube: match reels"),
     ("youtube_upload_shorts", "YouTube: Shorts (quota-heavy)"),
     ("play_sound", "PC beep on kill"),
+    ("session_start", "Session start from phone (NFC)"),
 ]
+
+# Hover labels for settings rows, shown the moment the pointer lands on the
+# label (and as the native tooltip). Keyed like SETTINGS_META.
+SETTINGS_TIPS = {
+    "session_start": "Lets a phone tap (NFC tag + Shortcut) open Discord, start "
+                     "OBS recording and launch a game on this PC. Needs a token "
+                     "in config.yaml; listens on Tailscale only by default.",
+}
 
 
 class LiveState:
@@ -471,6 +483,14 @@ class LiveState:
                     self._save_cb(clean)
                 except Exception as e:
                     print(f"  [settings] could not persist: {e}")
+            cfg = self._cfg
+        if "session_start" in clean:
+            # Start or stop the NFC listener now, not at the next launch.
+            try:
+                import session_start
+                session_start.sync(cfg)
+            except Exception as e:
+                print(f"  [session start] {e}")
         return self.get_settings()
 
     def add_reel(self, label, path):
@@ -1595,6 +1615,7 @@ def start_web(state, port, base_dir, host="0.0.0.0"):
                     self._send(json.dumps({
                         "settings": state.get_settings(),
                         "meta": SETTINGS_META,
+                        "tips": SETTINGS_TIPS,
                         "modes": MODES,
                     }).encode(), "application/json", cache=False)
                 elif path == "/stats":
@@ -2358,6 +2379,10 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
   .setrow { display:flex; align-items:center; justify-content:space-between; gap:12px;
     padding:11px 2px; border-bottom:1px solid var(--sborder); font:500 13.5px var(--ui); }
   .setrow:last-of-type { border-bottom:none; }
+  .setrow .tip { position:relative; cursor:help; border-bottom:1px dotted var(--muted); }
+  .setrow .tip:hover::after, .setrow .tip:focus::after { content:attr(data-tip); position:absolute; left:0; top:calc(100% + 6px);
+    z-index:5; width:260px; background:var(--bg); color:var(--text); border:1px solid var(--sborder);
+    border-radius:8px; padding:8px 10px; font:500 12px var(--ui); line-height:1.4; }
   .setrow input[type=number] { width:76px; background:var(--bg); color:var(--text);
     border:1px solid var(--sborder); border-radius:6px; padding:7px 9px; font:inherit; text-align:center; }
   .switch { position:relative; width:52px; height:30px; flex:none; }
@@ -2512,6 +2537,9 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
     <p>Past sessions never disappear: the Archive button lists every session with per-match recaps, all its reels and replays, and a "save" link to download any of them for sharing to the group chat.</p>
     <h3>Music on reels</h3>
     <p>Drop an mp3 into the <code>music</code> folder next to the app and reels get a soundtrack automatically.</p>
+    <h3>Session start from your phone</h3>
+    <p>Off until you turn it on. Tap an NFC tag with your iPhone and this PC opens Discord, starts an OBS recording and launches the game the tag names. The tag runs a Shortcuts automation that sends one request to WITNESS over Tailscale.</p>
+    <p class="m">Set it up in <code>config.yaml</code> under <code>session_start_options</code>: a token (16+ characters) and the game&rsquo;s <code>steam://</code> link. README &rarr; Session start has the Shortcut steps. A repeat tap within 15 seconds is ignored, and WITNESS only launches games listed there.</p>
     <h3>Settings</h3>
     <p>Every toggle applies to the running session immediately &mdash; no restart, no config file editing.</p>
     <h3>Where files go</h3>
@@ -2830,8 +2858,10 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
       }).join('');
       if (modes) modes = '<div class="modehead">MODES — one tap, tweak after</div>'+modes+
                          '<div class="modehead" style="margin-top:14px">EVERYTHING ELSE</div>';
+      var tips = d.tips || {};
       var html = modes + d.meta.map(function(m){
-        var key = m[0], label = m[1], val = d.settings[key];
+        var key = m[0], val = d.settings[key], label = m[1];
+        if (tips[key]) label = '<span class="tip" tabindex="0" aria-label="'+label+'. '+tips[key]+'" data-tip="'+tips[key]+'">'+label+'</span>';
         if (typeof val === 'boolean'){
           return '<div class="setrow"><span>'+label+'</span>'+
                  '<label class="switch"><input type="checkbox" data-key="'+key+'"'+

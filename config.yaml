@@ -440,5 +440,29 @@ web_lan: true          # true = reachable from devices on your Wi-Fi (the iPad).
 # port and the PC's name — nothing about your sessions.
 bonjour_discovery: true
 
+# --- Session start (NFC tag / phone Shortcut) ---
+# Tap an NFC tag with your iPhone and this PC opens Discord, starts OBS
+# recording and launches the game. The phone side is a Shortcuts automation
+# ("Get contents of URL"); setup steps are in README.md under Session start.
+# Off by default. WITNESS opens programs the way a desktop shortcut does: it
+# never reads game memory or sends input to the game.
+session_start: false
+session_start_options:
+  host: "tailscale"   # "tailscale" = this PC's Tailscale address only (falls
+                      # back to 127.0.0.1 when Tailscale isn't running),
+                      # "localhost", or an IP address. Avoid "0.0.0.0": it
+                      # listens on every network and the token is the only lock.
+  port: 8765          # separate from the dashboard's web_port
+  token: ""           # REQUIRED, 16+ characters; the phone sends it in the
+                      # X-Witness-Token header. WITNESS prints a random one to
+                      # copy here if this is empty. Treat it like a password.
+  discord: true       # open Discord
+  discord_path: ""    # empty = Discord's own launcher in %LOCALAPPDATA%\Discord
+  obs_record: true    # start an OBS recording (launches OBS first if needed)
+  launch_game: true   # launch the game named in the request
+  games:              # name in the request -> steam:// link or full .exe path.
+    marathon: ""      # e.g. "steam://rungameid/<app id>"; the App ID is the
+                      # number in the game's Steam store page address
+
 # --- Logging ---
 session_log: "session_log.csv"

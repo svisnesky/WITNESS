@@ -457,6 +457,54 @@ Clips sit at the top of the session folder while you play and move into
 Plus `stats/match_stats.csv` (per-match exfil stats), `stats/cards/` (match
 cards), and `session_log.csv` in the app folder.
 
+## Session start from your phone (optional)
+
+Tap an NFC tag with your iPhone and the PC opens Discord, starts an OBS
+recording (launching OBS if it isn't open) and launches the game. Off by
+default. WITNESS opens programs the way a desktop shortcut does; it doesn't
+touch the game process or send it any input.
+
+**On the PC**, in `config.yaml`:
+
+```yaml
+session_start: true
+session_start_options:
+  host: "tailscale"          # this PC's Tailscale address only
+  port: 8765
+  token: "paste-a-long-random-string-here"
+  games:
+    marathon: "steam://rungameid/<app id>"   # the number in the Steam store page address
+```
+
+If `token` is empty or shorter than 16 characters the listener stays off and
+the log prints a random token you can paste in. The dashboard's Settings also
+has a **Session start from phone (NFC)** switch once the options are filled
+in. Every step can be switched off on its own (`discord`, `obs_record`,
+`launch_game`), and a request can only launch a game listed under `games:`.
+Add a game by adding a line there and a tag for it on the phone.
+
+**On the iPhone** (Shortcuts app, one automation per tag):
+
+1. **Automation** tab, **+**, **NFC**, **Scan**, hold the tag to the top of
+   the phone, and name it (e.g. Marathon).
+2. Pick **Run Immediately**, tap **Next**, and start a new blank shortcut.
+3. Add **Get Contents of URL** with the URL
+   `http://<PC's Tailscale name or 100.x address>:8765/launch?game=marathon`.
+4. Tap the arrow on the action: **Method** POST, then under **Headers** add
+   `X-Witness-Token` with your token as the value.
+5. Optional: add **Show Notification** with the action's output, so a refused
+   tap tells you why (`bad token`, `unknown game`).
+
+The phone needs Tailscale connected. Replies: `202` started, `200` with
+`repeat` for a second tap within 15 seconds (ignored), `401` bad token,
+`404` unknown game, `503` the switch is off. `GET /health` answers `{"ok": true}`
+when the PC is reachable. If nothing answers, check that Windows Firewall
+lets Python accept connections on the network Tailscale uses.
+
+**PC asleep?** WITNESS can't wake it: it isn't running yet. Wake-on-LAN has to
+come from something already on the home network (another always-on machine,
+or your router), since Tailscale doesn't carry the broadcast packet.
+
 ## YouTube auto-upload (optional)
 
 Uploads are off by default. Setup is in [YOUTUBE.md](YOUTUBE.md); it includes

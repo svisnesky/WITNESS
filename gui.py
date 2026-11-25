@@ -1847,6 +1847,8 @@ def _run_webview(boot=None):
         app._web_server = srv
         _advertise_for_ipad(cfg, host, port, st, webserver)
         st.bind_config(cfg, app.save_setting_overrides)
+        # NFC session start listens from launch, so a tag works before START.
+        app._start_session_listener(cfg)
         # Empty means nothing to say: the page hides the Updater line.
         st.update_msg = UPDATE_MSG
         if boot is not None:
