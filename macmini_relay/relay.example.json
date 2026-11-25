@@ -1,0 +1,16 @@
+{
+  "enabled": false,
+  "host": "tailscale",
+  "port": 8766,
+  "token": "the same token as session_start_options on the PC",
+  "pc_host": "the PC's Tailscale name, e.g. gaming-pc",
+  "pc_port": 8765,
+  "pc_mac": "",
+  "broadcast": "255.255.255.255",
+  "wol_port": 9,
+  "wake_timeout": 120,
+  "poll_every": 3,
+  "forward_launch": true,
+  "reply_wait_seconds": 50,
+  "learn_every_minutes": 15
+}

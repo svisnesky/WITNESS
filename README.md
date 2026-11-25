@@ -523,9 +523,14 @@ The phone needs Tailscale connected. Replies: `200` done, with `summary`,
 Windows Firewall lets Python accept connections on the network Tailscale
 uses.
 
-**PC asleep?** WITNESS can't wake it: it isn't running yet. Wake-on-LAN has to
-come from something already on the home network (another always-on machine,
-or your router), since Tailscale doesn't carry the broadcast packet.
+**PC asleep or off?** WITNESS can't wake it, since it isn't running yet, and
+Tailscale doesn't carry the Wake-on-LAN broadcast. The optional
+[Mac mini wake relay](macmini_relay/README.md) does it from an always-on Mac
+on the home network: point the tag at the Mac instead, and one tap wakes the
+PC, waits for WITNESS, then starts the session. It needs a wired PC with
+Wake-on-LAN turned on in the BIOS and the network card; the relay's README
+has the steps. It learns the PC's network card address by itself the first
+time the PC is on.
 
 ## YouTube auto-upload (optional)
 

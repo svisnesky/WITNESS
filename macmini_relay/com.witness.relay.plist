@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- install.sh fills in __RELAY_DIR__ and __USER__ and copies this to
+       /Library/LaunchDaemons. A launch daemon starts at boot, before anyone
+       logs in, and runs as you so its files stay yours. -->
+  <key>Label</key>
+  <string>com.witness.relay</string>
+  <key>UserName</key>
+  <string>__USER__</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/python3</string>
+    <string>__RELAY_DIR__/witness_relay.py</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>__RELAY_DIR__</string>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>ThrottleInterval</key>
+  <integer>30</integer>
+  <key>StandardOutPath</key>
+  <string>__RELAY_DIR__/relay.log</string>
+  <key>StandardErrorPath</key>
+  <string>__RELAY_DIR__/relay.log</string>
+</dict>
+</plist>

@@ -139,6 +139,18 @@ from the dashboard and works differently on purpose:
   existing `.exe`. No path, command or URL from the request is ever opened.
 - It makes no outbound connection besides OBS on `localhost` (the same
   connection START uses), and it never reads game memory or sends input.
+- `GET /whoami` (same token) answers with this PC's home-network addresses,
+  so the optional Mac mini wake relay can learn which network card to wake.
+  `GET /health` answers `{"ok": true}` and nothing else.
+
+**The Mac mini wake relay** (`macmini_relay/`, off by default) runs on your
+Mac, not the PC. It uses the same token rules, binds to the Mac's Tailscale
+address (never every network unless you edit it in, and `0.0.0.0` is
+refused), and does three things only: send a Wake-on-LAN packet to the PC's
+network card on your home network, check the PC's WITNESS `/health`, and pass
+the tap on to the PC's `/launch` with the token. It's standard-library Python
+with nothing to install, and it saves one file of its own,
+`relay_state.json`, holding the learned card address.
 
 ## What was checked, and how
 

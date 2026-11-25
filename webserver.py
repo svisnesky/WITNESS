@@ -2546,6 +2546,7 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
     <h3>Session start from your phone</h3>
     <p>Off until you turn it on. Tap an NFC tag with your iPhone and this PC opens Discord, starts an OBS recording (never a stream) and launches the game the tag names. Before recording it checks that no audio source is muted and OBS isn&rsquo;t showing a black picture, then tells your phone what passed. The tag runs a Shortcuts automation that sends one request to WITNESS over Tailscale.</p>
     <p class="m">Set it up in <code>config.yaml</code> under <code>session_start_options</code>: a token (16+ characters) and the game&rsquo;s <code>steam://</code> link. README &rarr; Session start has the Shortcut steps. A repeat tap within 15 seconds is ignored, and WITNESS only launches games listed there.</p>
+    <p class="m">PC asleep? An always-on Mac on your home network can wake it first: the optional wake relay in the <code>macmini_relay</code> folder. Point the tag at the Mac and one tap wakes the PC, then starts the session.</p>
     <h3>Settings</h3>
     <p>Every toggle applies to the running session immediately &mdash; no restart, no config file editing.</p>
     <h3>Where files go</h3>

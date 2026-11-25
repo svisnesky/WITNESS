@@ -139,6 +139,43 @@ def _host_ips() -> List[str]:
         return []
 
 
+def _mac_by_ip() -> Dict[str, str]:
+    """{IPv4: network card address} via psutil when it's installed."""
+    try:
+        import psutil
+        out = {}
+        for addrs in psutil.net_if_addrs().values():
+            macs = [a.address for a in addrs
+                    if getattr(a.family, "name", "") in ("AF_LINK", "AF_PACKET")]
+            for a in addrs:
+                if a.family == socket.AF_INET and macs:
+                    out[a.address] = macs[0].replace("-", ":").lower()
+        return out
+    except Exception:
+        return {}
+
+
+def lan_addresses(ips: Optional[List[str]] = None,
+                  macs: Optional[Dict[str, str]] = None) -> List[dict]:
+    """This PC's home-network IPv4 addresses, [{"ip", "mac"}]. Private
+    addresses only: no loopback, no Tailscale. "mac" is "" when it can't be
+    read; the relay reads it from its own ARP table instead."""
+    ips = _host_ips() if ips is None else ips
+    macs = _mac_by_ip() if macs is None else macs
+    out, seen = [], set()
+    for ip in ips:
+        try:
+            a = ipaddress.ip_address(ip)
+        except ValueError:
+            continue
+        if (a.version != 4 or not a.is_private or a.is_loopback
+                or a.is_link_local or a in TAILSCALE_NET or ip in seen):
+            continue
+        seen.add(ip)
+        out.append({"ip": ip, "mac": macs.get(ip, "")})
+    return out
+
+
 def tailscale_ip(candidates: Optional[List[str]] = None) -> str:
     """This PC's Tailscale IPv4 address, or '' when it has none.
 
@@ -484,28 +521,48 @@ class Listener:
         self.last_result: Optional[dict] = None
 
     # --- request logic, separate from HTTP so it is easy to test ---
+    def _refuse(self, cfg, opts, token, now):
+        """None when the request may go ahead, else (status, body).
+        Call with self._lock held."""
+        if now < self._locked_until:
+            return 429, {"ok": False, "error": "too many bad tokens, wait a minute",
+                         "summary": "WITNESS: too many bad tokens, try again in a minute."}
+        if not enabled(cfg):
+            return 503, {"ok": False, "error": "session start is off in WITNESS",
+                         "summary": "WITNESS: session start is switched off."}
+        if not token_ok(token, opts.get("token")):
+            self._bad = [t for t in self._bad if now - t < BAD_TOKEN_WINDOW]
+            self._bad.append(now)
+            if len(self._bad) >= BAD_TOKEN_LIMIT:
+                self._locked_until = now + BAD_TOKEN_WINDOW
+                self._bad = []
+                print("  [session start] too many bad tokens - refusing "
+                      "requests for a minute")
+            return 401, {"ok": False, "error": "bad token",
+                         "summary": "WITNESS: wrong token in the Shortcut."}
+        return None
+
+    def handle_whoami(self, token: str, lookup: Optional[Callable[[], list]] = None):
+        """GET /whoami: this PC's home-network addresses (and network card
+        addresses when it can read them), so the Mac mini wake relay can learn
+        the address it has to wake without anyone looking it up. Token
+        required, same as /launch."""
+        cfg = self.cfg_fn() or {}
+        with self._lock:
+            refused = self._refuse(cfg, options(cfg), token, self.clock())
+        if refused:
+            return refused
+        return 200, {"ok": True, "lan": (lookup or lan_addresses)()}
+
     def handle_launch(self, token: str, game: str):
         """-> (status, body dict)."""
         now = self.clock()
         cfg = self.cfg_fn() or {}
         opts = options(cfg)
         with self._lock:
-            if now < self._locked_until:
-                return 429, {"ok": False, "error": "too many bad tokens, wait a minute",
-                             "summary": "WITNESS: too many bad tokens, try again in a minute."}
-            if not enabled(cfg):
-                return 503, {"ok": False, "error": "session start is off in WITNESS",
-                             "summary": "WITNESS: session start is switched off."}
-            if not token_ok(token, opts.get("token")):
-                self._bad = [t for t in self._bad if now - t < BAD_TOKEN_WINDOW]
-                self._bad.append(now)
-                if len(self._bad) >= BAD_TOKEN_LIMIT:
-                    self._locked_until = now + BAD_TOKEN_WINDOW
-                    self._bad = []
-                    print("  [session start] too many bad tokens - refusing "
-                          "requests for a minute")
-                return 401, {"ok": False, "error": "bad token",
-                             "summary": "WITNESS: wrong token in the Shortcut."}
+            refused = self._refuse(cfg, opts, token, now)
+            if refused:
+                return refused
             game = (game or "").strip().lower()
             if not _GAME_NAME.match(game) or game not in (opts.get("games") or {}):
                 return 404, {"ok": False, "error": "unknown game",
@@ -565,10 +622,19 @@ class Listener:
                 self.end_headers()
                 self.wfile.write(data)
 
+            def _token(self):
+                token = self.headers.get(TOKEN_HEADER) or ""
+                auth = self.headers.get("Authorization") or ""
+                if not token and auth.lower().startswith("bearer "):
+                    token = auth[7:].strip()
+                return token
+
             def do_GET(self):
                 path = self.path.split("?")[0]
                 if path == "/health":
                     self._json(200, {"ok": True})
+                elif path == "/whoami":
+                    self._json(*owner.handle_whoami(self._token()))
                 elif path == "/launch":
                     self._json(405, {"ok": False, "error": "use POST"})
                 else:
@@ -592,11 +658,7 @@ class Listener:
                             game = str(body.get("game") or "")
                     except ValueError:
                         pass
-                token = self.headers.get(TOKEN_HEADER) or ""
-                auth = self.headers.get("Authorization") or ""
-                if not token and auth.lower().startswith("bearer "):
-                    token = auth[7:].strip()
-                code, body = owner.handle_launch(token, game)
+                code, body = owner.handle_launch(self._token(), game)
                 self._json(code, body)
 
         class Server(ThreadingHTTPServer):

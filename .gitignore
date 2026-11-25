@@ -40,3 +40,7 @@ update_status.txt
 xcuserdata/
 *.xcuserstate
 DerivedData/
+
+# Mac mini wake relay: local settings and what it learned
+macmini_relay/relay.json
+macmini_relay/relay_state.json

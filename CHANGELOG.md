@@ -23,6 +23,10 @@ The first version meant for people other than its author.
   the game. It checks mutes, audio meters and the picture first and reports
   pass/fail to the phone. Token required, Tailscale-only by default, and it
   only launches games listed in `config.yaml`.
+- Optional Mac mini wake relay (`macmini_relay/`, off by default): the tag
+  calls an always-on Mac, which wakes the PC with Wake-on-LAN, waits for
+  WITNESS, then starts the session. Learns the PC's network card address on
+  its own.
 
 **Getting ready for strangers**
 - Setup: the installer checks that it really finished, picks Python 3.12 over
