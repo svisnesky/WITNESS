@@ -476,12 +476,12 @@ session_start_options:
                       # out = the switches above). obs_record: false also skips
                       # the audio/video check.
     marathon:
-      target: ""
+      target: "steam://rungameid/3065800"
       discord: true
       obs_record: true
       launch: true
     phantom_blade_zero: # wakes the PC (with the Mac mini relay) and launches only
-      target: ""
+      target: "steam://rungameid/4115450"
       discord: false
       obs_record: false
       launch: true

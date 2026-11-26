@@ -219,9 +219,9 @@ def test_shipped_config_has_marathon_full_and_phantom_blade_zero_launch_only():
     import yaml
     with open(os.path.join(BASE, "config.yaml"), encoding="utf-8") as f:
         games = yaml.safe_load(f)["session_start_options"]["games"]
-    assert games["marathon"] == {"target": "", "discord": True, "obs_record": True,
+    assert games["marathon"] == {"target": "steam://rungameid/3065800", "discord": True, "obs_record": True,
                                  "launch": True}
-    assert games["phantom_blade_zero"] == {"target": "", "discord": False,
+    assert games["phantom_blade_zero"] == {"target": "steam://rungameid/4115450", "discord": False,
                                            "obs_record": False, "launch": True}
 
 
