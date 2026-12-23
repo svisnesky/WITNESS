@@ -1727,7 +1727,13 @@ def _flush_coalesce(s):
     # on the same runner is ONE kill, and a PRECISION popup is a modifier on a
     # down (same runner) — counting it here fired DOUBLE KILL on every headshot.
     n_downs = sum(1 for t in tags if t == "down")
-    clip_kills = _kill_count(tags)   # assists excluded; own-finisher not doubled
+    # What the headline counted, so a reel's "N KILLS" (the sum of its clips)
+    # agrees with it: finishing in this clip a runner downed in the last one is
+    # not a second kill. The tags alone can't tell, they only see this clip.
+    if all(p.get("new") is not None for p in pending):
+        clip_kills = sum(1 for p in pending if p["new"])
+    else:
+        clip_kills = _kill_count(tags)
     if n_downs >= 2 and not s.get("clutch"):
         if s["cfg"].get("overlay_multikill", True):
             show_text_overlay(s["cfg"],
@@ -1766,35 +1772,43 @@ def _check_coalesce(s):
         _flush_coalesce(s)
 
 
+def _is_same_runner(cfg, s, tag, now_epoch) -> bool:
+    """Is this elim / finisher a runner the headline already counted? Keeps the
+    list of your downs that nobody has finished yet; each elim closes one.
+
+    A list, because fights overlap: you drop two, then finish two. This used to
+    remember only the LAST down, for 25 s, and let one elim close it. So two
+    downs and two finishes read as 3 kills, a full squad as 5, and a runner left
+    to bleed out (about 30 s) as 2. Melee finishes were worse: they print RUNNER
+    ELIM and FINISHER, and once the clip window had flushed the FINISHER counted
+    as one more runner. It folds onto its elim here, the way count_events (and
+    the game's own panel) does it.
+
+    An elim with no open down is a runner a teammate downed: a new kill. A down
+    older than own_finisher_seconds was revived or died some other way."""
+    keep = float(cfg.get("own_finisher_seconds", 60.0))
+    downs = [t for t in s.get("_open_downs", []) if now_epoch - t <= keep]
+    s["_open_downs"] = downs
+    if tag in ("down", "manual_kill"):       # +1 stands in for a missed down
+        downs.append(now_epoch)
+        return False
+    if tag not in ELIM_TAGS:
+        return False
+    if tag == "finisher" and s.get("_elim_open"):
+        s["_elim_open"] = False
+        return True
+    s["_elim_open"] = tag != "finisher"
+    if downs:
+        downs.pop(0)
+        return True
+    return False
+
+
 def _handle_kill(cfg, ev, s, on_count=None):
     """Process a single detected kill event. Mutates the session dict `s`."""
     now = time.monotonic()
     tag = classify_event(ev.raw_line)
-    # A finisher on YOUR OWN down is the same kill, not a new one — the clip
-    # coalescer already knows this; the headline counter now agrees. (A
-    # standalone finisher — finishing a teammate's down — still counts.)
-    # An elim that lands shortly after one of YOUR downs is that runner being
-    # finished — the same kill, not a new one.
-    #
-    # This used to look ONLY inside the current coalesce window, which flushes on
-    # a timer. Stan's 2026-08-08 sequence ("i downed, killed, then downed another
-    # and killed" = 2 enemies) had the second elim arrive after its down's window
-    # had already flushed, so it counted as a third kill. The window is a
-    # CLIPPING concept and must not decide what a kill is — track the down time
-    # directly instead.
-    now_epoch = time.time()
-    recent_down = (s.get("_last_down_epoch", 0)
-                   and now_epoch - s["_last_down_epoch"] <= float(
-                       cfg.get("own_finisher_seconds", 25.0))
-                   and not s.get("_last_down_finished"))
-    own_finisher = tag in ELIM_TAGS and (
-        any(p["tag"] == "down" for p in s.get("_coalesce_pending", []))
-        or recent_down)
-    if tag == "down":
-        s["_last_down_epoch"] = now_epoch
-        s["_last_down_finished"] = False        # this runner isn't finished yet
-    elif own_finisher:
-        s["_last_down_finished"] = True         # don't fold a second elim onto it
+    own_finisher = _is_same_runner(cfg, s, tag, time.time())
     # An assist is someone ELSE's kill: Stan's rule is "for those I just want the
     # recordings — they shouldn't count toward anything else". So an assist gets
     # a clip and NOTHING else: no counter, no sound, no gamertag scan, no
@@ -1819,7 +1833,7 @@ def _handle_kill(cfg, ev, s, on_count=None):
           + f" [{tag}]: {ev.raw_line!r}")
     if is_assist:
         # Clip only. Fall straight through to the coalescer.
-        _queue_coalesce(cfg, s, tag, count, now)
+        _queue_coalesce(cfg, s, tag, count, now, new_kill=False)
         return
     if tag == "precision":
         # Modifier on the down we just counted (same runner): no kill, but it
@@ -1835,7 +1849,8 @@ def _handle_kill(cfg, ev, s, on_count=None):
         if should_overlay(cfg, ev.raw_line) and not s.get("clutch"):
             print("  -> HEADSHOT (skull popup)")
             show_overlay(cfg)
-        _queue_coalesce(cfg, s, tag, count, now, raw_line=ev.raw_line)
+        _queue_coalesce(cfg, s, tag, count, now, raw_line=ev.raw_line,
+                        new_kill=False)
         return
     if s.get("clutch") and counts_as_kill:
         s["clutch_kills"] = s.get("clutch_kills", 0) + 1
@@ -1889,14 +1904,16 @@ def _handle_kill(cfg, ev, s, on_count=None):
         except Exception as e:
             print(f"  [heat] error: {e}")
 
-    _queue_coalesce(cfg, s, tag, count, now, raw_line=ev.raw_line)
+    _queue_coalesce(cfg, s, tag, count, now, raw_line=ev.raw_line,
+                    new_kill=counts_as_kill)
 
     if should_overlay(cfg, ev.raw_line) and not s.get("clutch"):
         print("  -> HEADSHOT (skull popup)")
         show_overlay(cfg)
 
 
-def _queue_coalesce(cfg, s, tag, count, now, raw_line: str = "") -> None:
+def _queue_coalesce(cfg, s, tag, count, now, raw_line: str = "",
+                    new_kill=None) -> None:
     """Add an event to the clip-coalesce buffer and (re)arm its deadline.
 
     Split out of _handle_kill so the assist path can reach it directly: an
@@ -1917,6 +1934,7 @@ def _queue_coalesce(cfg, s, tag, count, now, raw_line: str = "") -> None:
         "tag": tag, "count": count,
         "epoch": time.time(),                          # when the kill landed
         "manual": raw_line.startswith("MANUAL"),       # +1 presses lag the kill
+        "new": new_kill,                               # did it raise the headline
     })
     s["_coalesce_deadline"] = min(now + coalesce_secs,
                                   s.get("_coalesce_first", now) + max_wait)
@@ -2427,8 +2445,15 @@ def _maybe_capture_exfil(cfg, engine, lines, s, now):
                   "this as the same panel, not reconciling it twice")
         if cfg.get("exfil_reconcile", True) and not dup_panel:
             missed = _reconcile_missed(match_tags, stats_d)
-            for _ in range(missed):
-                s["count"] += 1
+            # A missed down whose elim WAS read is already in the headline (an
+            # elim with no down counts as a kill), so raise the headline only as
+            # far as the panel's downs. It used to add every one, and that
+            # runner counted twice.
+            room = max(0, (stats_d.get("runners_downed") or 0)
+                       - (s["count"] - s.get("count_base", 0))) if missed else 0
+            for n in range(missed):
+                if n < room:
+                    s["count"] += 1
                 s["downs"] = s.get("downs", 0) + 1   # keep the split total honest
                 s["session_tags"].append("down")
                 if s["web"] is not None:
@@ -2541,6 +2566,8 @@ def _maybe_capture_exfil(cfg, engine, lines, s, now):
                 except Exception as e:
                     print(f"  [loot goblin] error: {e}")
         s["match_tags"] = []
+        s["_open_downs"] = []             # nobody carries over into the next match
+        s["_elim_open"] = False
         s["count_base"] = s["count"]      # the next match's floor starts here
         s["_exfil_tags_len"] = len(s["session_tags"])   # duplicate-pass check
         s["runner_checked"] = False       # re-detect next match

@@ -36,6 +36,9 @@ The first version meant for people other than its author.
 - Detection: kills traded on the death screen count, missed Runner Elims are
   credited from the exfil panel, and a slow disk check no longer stalls
   detection.
+- Kill count: finishing runners you already downed no longer adds kills when
+  fights overlap, run long, or end in a bleed-out or melee finish. A missed
+  down whose elim was read is not added a second time at exfil.
 - `tts_online` switch for the Microsoft neural voice (on by default), and
   SECURITY.md lists every host the app and its libraries contact.
 - A version number, this changelog, a contributing guide and a bug-report
