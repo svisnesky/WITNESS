@@ -1483,13 +1483,22 @@ def _splash_note(sp, text: str) -> None:
         pass
 
 
+def _in_background() -> bool:
+    """Opened by Windows at sign-in (game_watch.py): no splash, minimized."""
+    return "--background" in sys.argv[1:]
+
+
 def _boot():
+    background = _in_background()
+    if background:
+        os.chdir(BASE)                # Windows starts it in System32
     _claim_app_identity()
     # One copy at a time, checked before anything else: before the update
     # check (which would rewrite files under the copy that's running) and
     # before a second splash.
     if _witness_already_running(_configured_port()):
-        _show_error(_ALREADY_RUNNING, info=True)
+        if not background:
+            _show_error(_ALREADY_RUNNING, info=True)
         return
     root = tk.Tk()
     root.withdraw()
@@ -1502,10 +1511,12 @@ def _boot():
         threading.Thread(target=check_updates, args=(state,), daemon=True).start()
 
     try:
-        frames = _load_splash_frames()
+        frames = None if background else _load_splash_frames()
     except Exception:
         frames = None
     splash = _show_splash(root, frames)
+    if background:
+        splash.withdraw()             # still the update check's waiting room
     born = time.monotonic()
     MIN_HOLD = 0.4 if frames else 1.3   # frames carry their own runtime
     skip = {"on": False}
@@ -1769,6 +1780,19 @@ _CLOSE_TEXT = {
 }
 
 
+def _watch_for_game(cfg, sess, st) -> None:
+    """Start and stop with Marathon (off unless auto_start is on)."""
+    try:
+        import game_watch
+        game_watch.Watcher(
+            cfg, sess, st,
+            status=lambda text, kind="ok": app.show_status(cfg, text, kind, 2400),
+            ask=lambda: app.show_status(cfg, "Marathon is open|Click to start WITNESS",
+                                      "ask", 20000, wait=True)).start()
+    except Exception as e:
+        _note(f"(auto-start unavailable: {e})")
+
+
 def _busy_reason(running: bool, worker_alive: bool, recap_status: str = "") -> str:
     """What closing the window would interrupt: 'recording', 'building' or ''."""
     if running:
@@ -1873,9 +1897,12 @@ def _run_webview(boot=None):
         # rendering), finish it now in the background — banner shows progress.
         threading.Thread(target=lambda: app.resume_unfinished_recap(st),
                          daemon=True).start()
-        win = webview.create_window("WITNESS", f"http://localhost:{port}",
-                                    width=960, height=660, min_size=(820, 560),
-                                    background_color="#0e0e16")
+        _watch_for_game(cfg, sess, st)
+        look = dict(width=960, height=660, min_size=(820, 560),
+                    background_color="#0e0e16")
+        if _in_background():
+            look["minimized"] = True
+        win = webview.create_window("WITNESS", f"http://localhost:{port}", **look)
 
         def _on_closing():
             # pywebview cancels the close when a closing handler returns False.

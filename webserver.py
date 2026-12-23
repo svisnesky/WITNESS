@@ -64,6 +64,15 @@ SETTINGS = {
     "loot_goblin_decal": (True, bool),
     "witness_report_voice": (True, bool),
     "tts_online": (True, bool),
+    # Starting with the game, and full-match videos (game_watch.py, auto_record.py)
+    "auto_start": (False, bool),
+    "auto_start_ask": (False, bool),
+    "open_with_windows": (False, bool),
+    "record_matches": (False, bool),
+    "record_extraction": (True, bool),
+    "record_deathmatch": (True, bool),
+    "record_expedition": (False, bool),
+    "overlay_status": (True, bool),
 }
 
 # Longest text a dashboard field may save (a gamertag is far shorter).
@@ -200,18 +209,29 @@ SETTINGS_META = [
     ("loot_goblin_decal", "Loot Goblin decal"),
     ("witness_report_voice", "Report read aloud"),
     ("tts_online", "Online neural voice"),
+    ("auto_start", "Start when Marathon opens"),
+    ("auto_start_ask", "Ask me first"),
+    ("open_with_windows", "Open WITNESS with Windows"),
+    ("record_matches", "Record full matches"),
+    ("record_extraction", "Extraction"),
+    ("record_deathmatch", "Team Deathmatch"),
+    ("record_expedition", "Expedition"),
+    ("overlay_status", "Status card"),
 ]
 
 # How the panel lays those out: (group, keys). Anything in SETTINGS_META that
 # isn't listed here still shows, in a last group, so a new setting can't vanish.
 SETTINGS_GROUPS = [
     ("You", ["gamertag", "announcer_player_name"]),
+    ("Start by itself", ["auto_start", "auto_start_ask", "open_with_windows"]),
+    ("Full match videos", ["record_matches", "record_extraction",
+                           "record_deathmatch", "record_expedition"]),
     ("Detection", ["popup_chain", "kill_coalesce_seconds", "capture_exfil_stats",
                    "squad_stats", "runner_detection", "track_names",
                    "ignore_map_locations", "detection_canary",
                    "check_black_capture"]),
     ("On screen", ["show_overlays", "overlay_multikill", "overlay_clip_saved",
-                   "overlay_reel_ready", "team_wipe", "heat_streaks",
+                   "overlay_reel_ready", "overlay_status", "team_wipe", "heat_streaks",
                    "heat_overlays", "auto_sweat"]),
     ("Sound", ["announcer_medals", "heat_callouts", "tts_online", "play_sound",
                "splash_sound"]),
@@ -242,6 +262,19 @@ SETTINGS_HELP = {
     "detection_canary": "Tells you if a game patch quietly broke detection. "
                         "Applies at the next START.",
     "check_black_capture": "Warns you when OBS is recording a black screen.",
+    "auto_start": "WITNESS has to be open to notice. It stops by itself 5 "
+                  "minutes after you close the game.",
+    "auto_start_ask": "Shows a card at the top of the screen to click, instead "
+                      "of starting by itself.",
+    "open_with_windows": "Opens minimized when you sign in.",
+    "record_matches": "One OBS recording per match, plus a text file with the "
+                      "time of every kill. Clips save either way. Uses a lot of "
+                      "disk.",
+    "record_extraction": "Also used when the mode can't be read.",
+    "record_deathmatch": "The 3v3 mode.",
+    "record_expedition": "The PvE mode.",
+    "overlay_status": "The card at the top when recording starts and "
+                      "stops. Warnings always show.",
     "show_overlays": "Master switch for everything flashed over the game. The "
                      "black-recording warning still shows.",
     "overlay_multikill": "DOUBLE KILL, TRIPLE KILL and up.",
@@ -2902,6 +2935,10 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
     <p>This device dings on every kill. Tap the page once after opening it (browser rule), then use SOUND to toggle.</p>
     <h3>Screen staying awake</h3>
     <p>The same first tap starts a keep-awake trick so the screen doesn't auto-lock. If it still sleeps, set iPad Settings &rarr; Display &amp; Brightness &rarr; Auto-Lock to Never while playing.</p>
+    <h3>Start with the game</h3>
+    <p>In Settings, WITNESS can press START when Marathon opens and stop 5 minutes after you close it. Turn on "Open WITNESS with Windows" too, since it has to be open to notice.</p>
+    <h3>Full match videos</h3>
+    <p>"Record full matches" makes one OBS recording per match for the modes you pick, with a text file of kill times next to it. When WITNESS can't tell the mode, it records.</p>
     <h3>Match highlights</h3>
     <p>About 30 seconds after you exfil, a highlight reel of that match pops up here: stat card, Play of the Game, then every clip.</p>
     <p class="m">Two versions per match: clean, and one with an announcer voiceover. Both are tappable in the list.</p>
@@ -3235,7 +3272,9 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
     squad_stats:'capture_exfil_stats', loot_goblin_decal:'squad_stats', ignore_map_locations:'track_names',
     reel_music_volume:'reel_music', shorts_labels:'make_shorts', witness_report_voice:'witness_report',
     youtube_upload_montage:'make_montage', youtube_upload_session_reel:'make_session_reel',
-    youtube_upload_match_reels:'make_match_reels', youtube_upload_shorts:'make_shorts'};
+    youtube_upload_match_reels:'make_match_reels', youtube_upload_shorts:'make_shorts',
+    auto_start_ask:'auto_start', record_extraction:'record_matches', record_deathmatch:'record_matches',
+    record_expedition:'record_matches', overlay_status:'show_overlays'};
   function modeIsActive(m){
     return Object.keys(m.set).every(function(k){ return SET[k] === m.set[k]; });
   }

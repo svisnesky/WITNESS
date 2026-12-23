@@ -704,6 +704,31 @@ def show_text_overlay(cfg, text, size=60, position="custom:0.5,0.42",
         pass
 
 
+CARD_CLICKED = 10       # overlay.py's exit code when the ask card is clicked
+
+
+def show_status(cfg, text, kind="ok", ms=1800, wait=False):
+    """The status card at the top of the screen ("Title|second line"). A "warn"
+    card (you are losing footage) shows even with the on-screen flashes off.
+    wait=True blocks and returns whether the card was clicked (the ask card)."""
+    if kind not in ("warn", "ask") and not (cfg.get("show_overlays", True)
+                                            and cfg.get("overlay_status", True)):
+        return False
+    try:
+        import subprocess
+        base = os.path.dirname(os.path.abspath(__file__))
+        pyw = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
+        p = subprocess.Popen(
+            [pyw if os.path.exists(pyw) else sys.executable,
+             os.path.join(base, "overlay.py"), "--status", text, kind, str(int(ms)),
+             str(cfg.get("status_position") or "top-center")],
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        return wait and p.wait(timeout=ms / 1000 + 30) == CARD_CLICKED
+    except Exception as e:
+        print(f"  [status] {type(e).__name__}: {e}")
+        return False
+
+
 MULTIKILL_NAMES = {2: "DOUBLE KILL", 3: "TRIPLE KILL", 4: "QUAD KILL"}
 
 
@@ -1364,6 +1389,29 @@ def _setup_session(cfg, dry_run):
     if cfg.get("announcer_medals", True) and not dry_run:
         _prepare_medals_async(cfg, s)
     return s
+
+
+def _match_recording(cfg, s, engine):
+    """The full-match recorder (auto_record.py), or None for a taught game: the
+    deploy and summary screens it goes by are Marathon's."""
+    if str(cfg.get("game") or "marathon").strip().lower() != "marathon":
+        return None
+    import auto_record
+    import exfil_stats
+
+    def room():
+        gb = free_gb(s.get("record_dir", ""))
+        return gb is None or gb >= float(cfg.get("disk_warn_gb", 10))
+
+    def notice(text):
+        if s.get("web") is not None:
+            s["web"].notice(text, "alert")
+
+    rec = auto_record.Recorder(
+        s["obs"], status=lambda text, kind="ok": show_status(cfg, text, kind, 2400),
+        notice=notice, room=room)
+    return auto_record.AutoRecorder(
+        cfg, rec, lambda frac: engine.read_lines(exfil_stats.grab_region(cfg, frac)))
 
 
 def _ffmpeg_available(base, cfg) -> bool:
@@ -2887,6 +2935,10 @@ def _run_live_inner(cfg: dict, dry_run: bool = False, stop_event=None, on_count=
     # Before _setup_session marks the session live: see _preload_ocr.
     _preload_ocr(engine, stop_event)
     s = _setup_session(cfg, dry_run)
+    try:
+        s["matches"] = _match_recording(cfg, s, engine)
+    except Exception as e:
+        print(f"  [record] full-match recording is off: {type(e).__name__}: {e}")
 
     poll_fps = max(1, cfg.get("poll_fps", 5))
     interval = 1.0 / poll_fps
@@ -2993,6 +3045,8 @@ def _run_live_inner(cfg: dict, dry_run: bool = False, stop_event=None, on_count=
                         s["canary"].note_trigger(len(events))
                     for ev in events:
                         _handle_kill(cfg, ev, s, on_count)
+                    if s.get("matches") is not None:
+                        _record_match(s, lines, events, loop_start)
 
                     # Right after a kill, read the victim's gamertag off the kill
                     # feed (the feed line expires in seconds — no waiting).
@@ -3062,6 +3116,18 @@ LOOP_GIVE_UP_AFTER = 60        # consecutive OCR/detection failures, then stop
 OCR_STARTUP_TRIES = 3          # ...or this many before OCR has worked even once
 LOOP_TRACEBACK_EVERY = 30.0
 CAPTURE_NOTICE_EVERY = 60.0
+
+
+def _record_match(s, lines, events, now) -> None:
+    """Feed the full-match recorder. Its trouble never costs a kill clip."""
+    try:
+        for ev in events:
+            s["matches"].kill(classify_event(ev.raw_line), ev.raw_line, now)
+        s["matches"].frame(lines, now)
+    except Exception as e:
+        if not s.get("_matches_err"):
+            s["_matches_err"] = True
+            print(f"  [record] error: {type(e).__name__}: {e}")
 
 
 def _open_capture(cfg):
@@ -3222,6 +3288,8 @@ def _finish_session(cfg, s, dry_run) -> None:
     if hk is not None:
         step("housekeeping", lambda: hk.join(timeout=3.0))
     step("saving the last clip", lambda: _flush_coalesce(s))
+    if s.get("matches") is not None:
+        step("the match recording", s["matches"].finish)
     if s.get("web") is not None:
         step("dashboard", lambda: s["web"].set_running(False))
     health = step("canary verdict", lambda: _canary_health(s)) or ""

@@ -207,6 +207,36 @@ class OBSClient:
         self.recover_replay_buffer()
         return False
 
+    def start_record(self) -> bool:
+        """Start a full OBS recording (Output > Recording, not the Replay
+        Buffer). True when OBS is recording afterwards, including when it
+        already was: StartRecord on an active output is refused by OBS."""
+        def go():
+            status = self._client.get_record_status()
+            if not getattr(status, "output_active", False):
+                self._client.start_record()
+            return True
+        return bool(self._call(go, default=False, label="start recording"))
+
+    def stop_record(self) -> Optional[str]:
+        """Stop the OBS recording. The saved file's path ('' when it was
+        already stopped or OBS didn't say), or None when OBS didn't answer."""
+        def go():
+            status = self._client.get_record_status()
+            if not getattr(status, "output_active", False):
+                return ""
+            return getattr(self._client.stop_record(), "output_path", "") or ""
+        return self._call(go, None, "stop recording")
+
+    def record_status(self) -> Optional[dict]:
+        """{'active': bool, 'bytes': int} for the RECORD output (not streaming,
+        not the Replay Buffer), or None when OBS couldn't be asked."""
+        def go():
+            st = self._client.get_record_status()
+            return {"active": bool(getattr(st, "output_active", False)),
+                    "bytes": int(getattr(st, "output_bytes", 0) or 0)}
+        return self._call(go, None, "record status")
+
     def replay_buffer_active(self) -> Optional[bool]:
         """True/False if known, None if the status couldn't be read."""
         return self._call(
@@ -479,6 +509,16 @@ class DryRunOBS:
 
     def replay_buffer_active(self):
         return True
+
+    def start_record(self) -> bool:
+        print("[dry-run] start_record() -> would record the full match")
+        return True
+
+    def stop_record(self):
+        return ""
+
+    def record_status(self):
+        return None
 
     def recover_replay_buffer(self) -> bool:
         return False

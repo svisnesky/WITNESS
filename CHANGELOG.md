@@ -50,6 +50,10 @@ The first version meant for people other than its author.
   by real time, and an OFFLINE state that stops claiming to be live. Settings
   are grouped and explained, with the toggles that used to need config.yaml,
   gamertag included. Hover labels and a "?" panel on every page.
+- Start with the game (`auto_start`, `auto_start_ask`, `open_with_windows`) and
+  full match videos by mode (`record_matches`), all off by default. A status
+  card at the top of the screen says what is happening, and stays out of the
+  footage on Windows 10 2004 and newer.
 - Clip viewer: typing a trim keeps the cursor, and the bar shows how long the
   reel will run.
 - Hand-picked reels: a clip trimmed only at its end is really cut there. Its

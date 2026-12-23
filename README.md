@@ -110,6 +110,12 @@ screen -> OCR -> detector -> OBS replay save -> clips, reels, shorts, dashboard
   finds the PC by itself, plays your clips and reels, and alerts you if OBS
   is recording a black screen. You build it with Xcode on a Mac; a free
   Apple ID works. The Safari dashboard keeps working without it.
+- **Starts with the game** (opt-in): WITNESS presses START when Marathon opens
+  and stops 5 minutes after you close it, or shows a card to click instead.
+  It can also open minimized with Windows, so there is nothing to remember.
+- **Full match videos** (opt-in): one OBS recording per match, for the modes
+  you pick (Extraction, Team Deathmatch, Expedition), with a text file of kill
+  times next to each video.
 - **Match highlight reels**: when the EXFILTRATED screen appears, the match's
   clips become an ESPN-style reel: stat title card, **Play of the Game**
   (your biggest clip leads), optional music bed, and an optional second
@@ -452,6 +458,9 @@ Marathon Sessions/<date_time>/
   highlights_<session>.mkv             end-of-session montage
   session_reel.mp4                     end-of-session reel (title card + POTG)
 ```
+
+Full match videos (`record_matches`) stay where OBS saves recordings, under
+OBS's own file name, with `<same name> kills.txt` next to each.
 
 Clips sit at the top of the session folder while you play and move into
 `clips/` and `exfil/` when the recap finishes. Nothing is deleted. Set

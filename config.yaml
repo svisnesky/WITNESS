@@ -272,6 +272,8 @@ overlay_events:                     # kill texts that trigger the image
 overlay_multikill: true    # "DOUBLE KILL" / "TRIPLE KILL" when kills land together
 overlay_clip_saved: true   # small "CLIP SAVED" bottom-right when a clip lands
 overlay_reel_ready: true   # "HIGHLIGHTS READY" when the match reel finishes
+overlay_status: true       # card at the top when WITNESS starts and full matches record
+status_position: "top-center"   # any named spot from overlay_position above
 
 # Halo-style announcer VOICE shouting "Double kill!" etc. when kills land
 # together (uses announcer_voice; rendered once per voice, then works offline).
@@ -294,6 +296,24 @@ team_wipe_size: 3      # deaths that make a wipe (2 for duos)
 auto_sweat: true
 clutch_callout: "CLUTCH!"   # what the announcer yells after a confirmed clutch.
                             # Any phrase works. Needs announcer_medals: true.
+
+# --- Start with the game, full match videos (all in the dashboard's Settings) ---
+auto_start: false          # press START by itself when Marathon opens. WITNESS has
+                           # to be open to notice.
+auto_start_ask: false      # ...or show a card to click instead
+auto_stop_minutes: 5       # stop this long after the game closes (a crash or a
+                           # restart inside it changes nothing)
+open_with_windows: false   # open WITNESS minimized when you sign in to Windows
+game_exe: ""               # program to watch for; empty = Marathon.exe
+record_matches: false      # one full OBS recording per match, with a text file of
+                           # kill times next to it. Clips save either way.
+record_extraction: true    # which modes to record. Extraction also covers a match
+record_deathmatch: true    # whose mode could not be read.
+record_expedition: false
+# The words on screen that name each mode. Only needed if a mode is misread: the
+# session log has "[mode]" lines with what the screen said. Example:
+# mode_phrases:
+#   expedition: ["EXPEDITION", "RUN SERIES"]
 
 # --- Clips + recap ---
 organize_clips: true   # rename each saved clip by event+time and sort into a

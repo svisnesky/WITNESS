@@ -9,9 +9,9 @@ in the source.
 
 | | |
 |---|---|
-| Reads | A small region of your screen (the kill popup) several times a second, plus full-screen grabs from time to time: the squad panel about every 3 seconds while `auto_sweat` is on, the kill feed after a kill (name tracking), and the exfil and deploy screens. They are processed in memory. The only screen grabs it keeps are the exfil-screen screenshots (and decorated copies of them), saved in your session folder |
+| Reads | A small region of your screen (the kill popup) several times a second, plus full-screen grabs from time to time: the squad panel about every 3 seconds while `auto_sweat` is on, the kill feed after a kill (name tracking), and the exfil and deploy screens. With `record_matches` on, also the menus and the start of each match, to tell which mode it is; the words it reads there go into the session log on your PC. With `auto_start` on, the names of running programs (the list Task Manager shows), to notice Marathon opening and closing; it never opens the game's process. They are processed in memory. The only screen grabs it keeps are the exfil-screen screenshots (and decorated copies of them), saved in your session folder |
 | Talks to | OBS on `localhost` (or the `obs: host` you set), over the official obs-websocket API |
-| Writes | Only inside its own folder and your OBS recording folder, plus EasyOCR's model files in your user folder (`.EasyOCR`). Dashboard requests can only reach session folders inside `Marathon Sessions` |
+| Writes | Only inside its own folder and your OBS recording folder, plus EasyOCR's model files in your user folder (`.EasyOCR`). With `open_with_windows` on, one entry in your Windows startup list, removed when you turn it off. Dashboard requests can only reach session folders inside `Marathon Sessions` |
 | Sends out | Your announcer name and some opponents' gamertags, inside the narration text, to Microsoft's speech service when a voiced reel or report is built (on by default; `tts_online: false` turns it off). Nothing else about you unless you turn it on. See "Network" below |
 
 It does **not** read or write game memory, inject into any process, hook input,
