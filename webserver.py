@@ -1149,6 +1149,39 @@ def _gamertag(cfg):
     return str(cfg.get("gamertag") or "").strip()
 
 
+def _your_matches(squad_rows: list, match_rows: list) -> list:
+    """One row per match you played, from the two CSVs that both log it.
+
+    A pair is the same session written within a minute (the two writes are
+    back to back; matches are many minutes apart). The squad row wins, with any
+    stat it couldn't read filled from the match row."""
+    def when(r):
+        try:
+            return time.mktime(time.strptime(f"{r.get('date')} {r.get('time')}",
+                                             "%Y-%m-%d %H:%M:%S"))
+        except (TypeError, ValueError, OverflowError):
+            return None
+
+    out = [dict(r) for r in squad_rows]
+    open_rows = [(when(r), r) for r in out]
+    for m in match_rows:
+        t = when(m)
+        pair = None
+        if t is not None:
+            near = [(abs(st - t), i) for i, (st, r) in enumerate(open_rows)
+                    if st is not None and r.get("session") == m.get("session")
+                    and abs(st - t) <= 60]
+            if near:
+                pair = open_rows.pop(min(near)[1])[1]
+        if pair is None:
+            out.append(m)
+            continue
+        for k, v in m.items():
+            if v not in (None, "") and pair.get(k) in (None, ""):
+                pair[k] = v
+    return out
+
+
 def _stats_page(base_dir: str, cfg=None) -> str:
     """Career + economy + squad leaderboard, built from stats/squad_stats.csv
     (with match_stats.csv as the fallback for your own older rows).
@@ -1170,14 +1203,15 @@ def _stats_page(base_dir: str, cfg=None) -> str:
         except (TypeError, ValueError):
             return 0
 
-    # your rows: squad_stats where is_you, plus legacy match_stats.csv
-    yours = [r for r in rows if r.get("is_you") == "1"]
-    legacy = os.path.join(base_dir, "stats", "match_stats.csv")
-    if os.path.exists(legacy):
-        with open(legacy, encoding="utf-8") as f:
-            for r in _csv.DictReader(f):
-                r["is_you"] = "1"
-                yours.append(r)
+    # Every match writes BOTH files, so match_stats.csv only adds the matches
+    # squad_stats.csv has no row of yours for (older sessions, squad_stats off,
+    # a panel where your own column couldn't be told apart).
+    legacy = []
+    lp = os.path.join(base_dir, "stats", "match_stats.csv")
+    if os.path.exists(lp):
+        with open(lp, encoding="utf-8") as f:
+            legacy = list(_csv.DictReader(f))
+    yours = _your_matches([r for r in rows if r.get("is_you") == "1"], legacy)
 
     def totals(rs):
         return {
