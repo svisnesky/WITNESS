@@ -49,6 +49,8 @@ The first version meant for people other than its author.
   gamertag included. Hover labels and a "?" panel on every page.
 - Clip viewer: typing a trim keeps the cursor, and the bar shows how long the
   reel will run.
+- Hand-picked reels: a clip trimmed only at its end is really cut there. Its
+  sound used to keep playing under the next clip.
 - `tts_online` switch for the Microsoft neural voice (on by default), and
   SECURITY.md lists every host the app and its libraries contact.
 - A version number, this changelog, a contributing guide and a bug-report

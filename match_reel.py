@@ -879,7 +879,8 @@ def build_match_reel(clips, out_path: str, ffmpeg: str,
                       f"starts at {ss:.0f}s (was {dur:.0f}s long)")
                 dur = dur - ss
             segments.append({"kind": "clip", "path": c["path"], "ss": ss,
-                             "dur": dur, "label": label})
+                             "dur": dur, "label": label,
+                             "cut": "ss" in c or "to" in c})
         if have_end_card:
             segments.append({"kind": "card", "path": end_png, "dur": END_SECONDS})
 
@@ -932,7 +933,11 @@ def build_match_reel(clips, out_path: str, ffmpeg: str,
             if seg["kind"] == "card":
                 cmd += ["-loop", "1", "-framerate", "60", "-t", str(seg["dur"]), "-i", seg["path"],
                         "-f", "lavfi", "-t", str(seg["dur"]), "-i", "anullsrc=r=48000:cl=stereo"]
-            elif seg.get("ss"):
+            elif seg.get("ss") or seg.get("cut"):
+                # "cut" and not just a start: a hand trim that only sets OUT
+                # begins at 0, and used to go in whole. Its sound then ran on
+                # under the next clip, and with transitions off the trim did
+                # nothing at all.
                 # -t pins the segment to EXACTLY the duration the xfade offsets
                 # below were computed from (full - ss). Without it, input seeking
                 # can land a little off that mark and every later transition drifts,
