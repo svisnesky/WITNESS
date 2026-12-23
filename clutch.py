@@ -46,6 +46,5 @@ def count_downed(lines) -> int:
 
 def teammates_down(cfg, engine) -> int:
     """One squad-panel crop + OCR -> how many teammates are down right now."""
-    from exfil_stats import _crop, _grab_full
-    frame = _grab_full(cfg)
-    return count_downed(engine.read_lines(_crop(frame, SQUAD_REGION)))
+    from exfil_stats import grab_region
+    return count_downed(engine.read_lines(grab_region(cfg, SQUAD_REGION)))

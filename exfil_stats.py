@@ -185,6 +185,14 @@ def _grab_full(cfg):
     return grab_full_virtualcam(cfg.get("obs_virtualcam_index", 0))
 
 
+def grab_region(cfg, frac):
+    """One fraction of the frame. Inside the live loop this grabs only those
+    pixels; anywhere else it is a full grab, cropped."""
+    from capture import grab_active
+    crop = grab_active(frac)
+    return crop if crop is not None else _crop(_grab_full(cfg), frac)
+
+
 def _crop(frame, frac):
     H, W = frame.shape[:2]
     x, y = int(frac["x"] * W), int(frac["y"] * H)

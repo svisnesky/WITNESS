@@ -17,6 +17,8 @@ Both return the cropped region as a BGR numpy array using the same
 
 from __future__ import annotations
 
+import threading
+
 import numpy as np
 
 # capture_source when config has no key: what live detection has always used.
@@ -50,6 +52,7 @@ class RegionCapture:
         self.monitor_index = monitor_index
         self._sct = None
         self._bbox = None
+        self._base = None
 
     def __enter__(self):
         import mss
@@ -57,14 +60,15 @@ class RegionCapture:
         self._sct = mss.mss()
         mons = self._sct.monitors
         base = mons[self.monitor_index] if self.monitor_index < len(mons) else mons[0]
-        r = _resolve(self.region, self.region_frac, base["width"], base["height"])
-        self._bbox = {
-            "left": base["left"] + r["x"],
-            "top": base["top"] + r["y"],
-            "width": r["w"],
-            "height": r["h"],
-        }
+        self._base = base
+        self._bbox = self._bbox_for(
+            _resolve(self.region, self.region_frac, base["width"], base["height"]))
         return self
+
+    def _bbox_for(self, r: dict) -> dict:
+        return {"left": self._base["left"] + r["x"],
+                "top": self._base["top"] + r["y"],
+                "width": r["w"], "height": r["h"]}
 
     def __exit__(self, *exc):
         if self._sct:
@@ -75,6 +79,11 @@ class RegionCapture:
         raw = self._sct.grab(self._bbox)
         img = np.asarray(raw)          # BGRA
         return img[:, :, :3]           # drop alpha -> BGR
+
+    def grab_frac(self, frac: dict) -> np.ndarray:
+        """Another part of the same monitor, through the capture already open."""
+        r = _resolve(None, frac, self._base["width"], self._base["height"])
+        return np.asarray(self._sct.grab(self._bbox_for(r)))[:, :, :3]
 
 
 class VirtualCamCapture:
@@ -107,12 +116,22 @@ class VirtualCamCapture:
         if self._cap:
             self._cap.release()
 
-    def grab(self) -> np.ndarray:
+    def _read(self) -> np.ndarray:
         ok, frame = self._cap.read()      # BGR already
         if not ok or frame is None:
             raise RuntimeError("Failed to read a frame from OBS Virtual Camera.")
+        return frame
+
+    def grab(self) -> np.ndarray:
+        frame = self._read()
         h, w = frame.shape[:2]
         return _crop(frame, _resolve(self.region, self.region_frac, w, h))
+
+    def grab_frac(self, frac: dict) -> np.ndarray:
+        """Another part of the picture, from the device already open."""
+        frame = self._read()
+        h, w = frame.shape[:2]
+        return _crop(frame, _resolve(None, frac, w, h))
 
 
 def make_capture(cfg: dict):
@@ -125,6 +144,31 @@ def make_capture(cfg: dict):
     if src == "obs_virtualcam":
         return VirtualCamCapture(region, cam_index=cfg.get("obs_virtualcam_index", 0), region_frac=frac)
     raise ValueError(f"Unknown capture_source: {src!r} (use 'obs_virtualcam' or 'screen')")
+
+
+# --- the live loop's open capture, shared ------------------------------------
+# The clutch check (every 3 s) and the kill-feed read (after each down) want a
+# corner of the screen. They used to copy the whole monitor (33 MB at 4K)
+# through a second capture opened for the purpose, on the detection thread,
+# right when a fight is on. mss is thread-bound, so this is per thread: any
+# other thread sees no active capture and takes the full-frame path.
+_active = threading.local()
+
+
+def set_active(cap) -> None:
+    """Register (or with None, clear) this thread's open capture."""
+    _active.cap = cap
+
+
+def grab_active(frac: dict):
+    """Just `frac` of the frame via this thread's open capture, or None."""
+    cap = getattr(_active, "cap", None)
+    if cap is None or not hasattr(cap, "grab_frac"):
+        return None
+    try:
+        return cap.grab_frac(frac)
+    except Exception:
+        return None
 
 
 # --- full-frame grabs for calibrate.py ---------------------------------------

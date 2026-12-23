@@ -3029,19 +3029,22 @@ CAPTURE_NOTICE_EVERY = 60.0
 def _open_capture(cfg):
     """make_capture(cfg), entered: (context manager, capture). If entering
     fails half way the half-open capture is closed before the error goes up."""
-    from capture import make_capture
-    cm = make_capture(cfg)
+    import capture
+    cm = capture.make_capture(cfg)
     try:
         cap = cm.__enter__()
     except BaseException:
         _close_capture(cm)
         raise
+    capture.set_active(cap)
     return cm, cap
 
 
 def _close_capture(cm) -> None:
     if cm is None:
         return
+    import capture
+    capture.set_active(None)
     try:
         cm.__exit__(None, None, None)
     except Exception as e:

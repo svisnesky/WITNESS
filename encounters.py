@@ -301,12 +301,8 @@ def capture(cfg, engine) -> list[tuple[str, str]]:
     if not any(c.isalnum() for c in tag):
         _hint_no_tag()
         return []
-    from exfil_stats import _grab_full
-    frame = _grab_full(cfg)
-    h, w = frame.shape[:2]
-    r = FEED_REGION
-    crop = frame[int(r["y"] * h):int((r["y"] + r["h"]) * h),
-                 int(r["x"] * w):int((r["x"] + r["w"]) * w)]
+    from exfil_stats import grab_region
+    crop = grab_region(cfg, FEED_REGION)
     rows = (engine.read_rows(crop, max_dim=0) if hasattr(engine, "read_rows")
             else engine.read_lines(crop, max_dim=0))
     ignore = frozenset(_name_key(x) for x in (cfg.get("name_ignore") or []))
