@@ -117,6 +117,24 @@ def phrase_windows(toks, phrase_sk: str, threshold: float) -> list:
     return out
 
 
+# Inside a chain a popup has to be gone this many times longer than usual before
+# the same kind can count again. A new KIND never waits for this, so it only
+# costs a repeat that lands right on the heels of the last one, and it is what
+# keeps a long popup with a bad patch of reads from counting twice.
+CHAIN_ABSENCE = 2
+
+
+def _phrase_families(phrases: list) -> dict:
+    """phrase -> the kind it counts as. Phrases one bad read apart ('ENEMY DOWN'
+    / 'ENEMY DOWNED' in a taught game) share a kind, so a popup whose read
+    wobbles between them is still one popup. Marathon's four stay separate."""
+    fam = {}
+    for ph in phrases:
+        fam[ph] = next((fam[o] for o in fam
+                        if fuzz.partial_ratio(ph, o) >= 80), ph)
+    return fam
+
+
 class PopupDetector:
     """Edge-triggered detection of the transient personal down/kill popup
     (e.g. 'RUNNER DOWN  +15 XP').
@@ -124,8 +142,16 @@ class PopupDetector:
     A whole OCR'd frame is passed in per call. The popup lingers for a couple of
     seconds and re-OCRs every frame, so we fire only on the RISING EDGE — the
     first frame it appears — then re-arm once it's been absent for a few frames
-    (debounce against OCR flicker). Two separate downs count separately as long
-    as the popup fully disappears between them.
+    (debounce against OCR flicker).
+
+    Popups also CHAIN: in a fast fight a new one lands before the last one
+    fades, so the screen never goes blank. Counting only the total on screen
+    lost those (down fades as an elim lands: still one popup, nothing fires).
+    With `chain` on, each kind of popup keeps its own credit, so a kind that
+    wasn't there a moment ago counts, and a kind that left and came back
+    counts again. The same guards apply: a new popup must hold
+    count_confirm_frames, a departed one must be gone absence_frames, and a
+    same-kind return inside the cooldown is the same popup re-read.
     """
 
     def __init__(
@@ -138,6 +164,7 @@ class PopupDetector:
         require_reward: bool = True,
         cooldown_seconds: float = 0.0,
         count_confirm_frames: int = 2,
+        chain: bool = True,
     ):
         self.phrases = [_normalize(p) for p in (trigger_phrases or ["runner down"]) if p.strip()]
         self.threshold = phrase_match_threshold
@@ -158,6 +185,17 @@ class PopupDetector:
         self._count_streak = 0  # consecutive frames showing more than fired
         self._absent_count = absence_frames
         self._last_fire = -1e9
+        self.chain = bool(chain)
+        self._family = _phrase_families(self.phrases)
+        self._last_fire_kind = {}   # kind -> when it last fired
+        self._reset_chain()
+
+    def _reset_chain(self) -> None:
+        self._credit = {}       # kind -> popups on screen already accounted for
+        self._over = {}         # kind -> consecutive frames above its credit
+        self._short = {}        # kind -> consecutive frames below its credit
+        self._rearmed = set()   # kinds whose credit was lowered this appearance
+        self._wild = 0          # fired from a read too garbled to name a kind
 
     def _reward_present(self, raw: str) -> bool:
         """Real kill popups show a reward: '+15 XP', '+50', '+10 XP'. Loading /
@@ -174,8 +212,8 @@ class PopupDetector:
                 return ph
         return None
 
-    def _count_matches(self, lines: Iterable[str]) -> tuple[int, list[str]]:
-        """(count, segments): how many SEPARATE trigger popups this frame shows,
+    def _count_matches(self, lines: Iterable[str]) -> tuple[int, list[str], list[str]]:
+        """(count, segments, kinds): how many SEPARATE trigger popups this frame shows,
         and each popup's own text span (so a stacked 'DOWN [ASSIST]' + 'DOWN'
         classify independently). Token-window fuzzy count, non-overlapping,
         best-score-first. Conservative: counting >1 needs clean token reads —
@@ -183,7 +221,7 @@ class PopupDetector:
         blob = _normalize(" ".join(lines))
         toks = blob.split()
         if not toks:
-            return 0, []
+            return 0, [], []
         ftoks = [OCR_TOKEN_FIXES.get(t, t) for t in toks]   # score folded, slice original
         cands = []
         for ph in self.phrases:
@@ -191,18 +229,18 @@ class PopupDetector:
             for i in range(0, len(toks) - n + 1):
                 score = fuzz.ratio(ph, " ".join(ftoks[i:i + n]))
                 if score >= max(self.threshold, 80):
-                    cands.append((score, i, i + n))
+                    cands.append((score, i, i + n, self._family[ph]))
         cands.sort(key=lambda c: -c[0])
         taken = []
-        for score, s, e in cands:
-            if all(e <= ts or s >= te for _, ts, te in taken):
-                taken.append((score, s, e))
+        for score, s, e, kind in cands:
+            if all(e <= ts or s >= te for _, ts, te, _k in taken):
+                taken.append((score, s, e, kind))
         taken.sort(key=lambda c: c[1])
         segs = []
-        for idx, (_, s, _e) in enumerate(taken):
+        for idx, (_, s, _e, _k) in enumerate(taken):
             end = taken[idx + 1][1] if idx + 1 < len(taken) else len(toks)
             segs.append(" ".join(toks[s:end]))
-        return len(taken), segs
+        return len(taken), segs, [k for *_, k in taken]
 
     def process_frame_all(self, lines: Iterable[str], now: float) -> list:
         """All kill events this frame — MULTIPLE when several popups are
@@ -220,9 +258,12 @@ class PopupDetector:
                 self._fired = False
                 self._fired_count = 0
                 self._count_streak = 0
+                self._reset_chain()
+            elif self.chain:
+                self._expire_credits({}, "")
             return []
 
-        count, segs = self._count_matches(lines)
+        count, segs, kinds = self._count_matches(lines)
         count = max(count, 1)
         if not segs:
             segs = [raw]
@@ -241,6 +282,16 @@ class PopupDetector:
                 timestamp=now,
                 raw_line=raw if count == 1 else segs[0],
                 killer="", victim="", is_self_kill=True))
+            if kinds:
+                self._credit[kinds[0]] = 1
+                self._last_fire_kind[kinds[0]] = now
+            else:
+                self._wild = 1
+        if self.chain:
+            if self._fired:
+                blob = fold_ocr_tokens(_normalize(raw))
+                events += self._chain_events(segs, kinds, blob, now)
+            return events
         # extra stacked popups (multi-kill): a count above what already fired
         # must persist count_confirm_frames before the extras count.
         if self._fired and count > self._fired_count:
@@ -255,6 +306,82 @@ class PopupDetector:
         else:
             self._count_streak = 0
         return events
+
+    def _chain_events(self, segs, kinds, blob: str, now: float) -> list:
+        """Popups beyond the first of this appearance, tracked per kind."""
+        by_kind = {}
+        for seg, kind in zip(segs, kinds):
+            by_kind.setdefault(kind, []).append(seg)
+        # The first fire came off a garbled read. Whatever kind it turns out to
+        # be, that popup is already counted.
+        if self._wild and by_kind:
+            kind = next((k for k in kinds if not self._credit.get(k)), None)
+            if kind is not None:
+                self._credit[kind] = 1
+                self._last_fire_kind[kind] = self._last_fire
+            self._wild = 0
+        events = []
+        for kind, ksegs in by_kind.items():
+            have = self._credit.get(kind, 0)
+            if len(ksegs) <= have:
+                self._over[kind] = 0
+                continue
+            if ((not have or kind in self._rearmed) and
+                    now - self._last_fire_kind.get(kind, -1e9) < self.cooldown):
+                # Back this soon after firing: the popup we already counted,
+                # read again after a few bad frames.
+                self._credit[kind] = len(ksegs)
+                self._over[kind] = 0
+                continue
+            self._over[kind] = self._over.get(kind, 0) + 1
+            if self._over[kind] >= self.count_confirm_frames:
+                events += [KillEvent(timestamp=now, raw_line=seg, killer="",
+                                     victim="", is_self_kill=True)
+                           for seg in ksegs[have:]]
+                self._credit[kind] = len(ksegs)
+                self._last_fire_kind[kind] = now
+                self._over[kind] = 0
+        for kind in list(self._over):
+            if kind not in by_kind:
+                self._over[kind] = 0
+        # A frame with no clean read at all says nothing about which popups
+        # left, so it never expires anything.
+        if by_kind:
+            self._expire_credits({k: len(v) for k, v in by_kind.items()}, blob)
+        return events
+
+    def _unread_text(self, blob: str) -> bool:
+        """Is there text here beyond the popups we read and their rewards? A
+        garbled popup looks exactly like this, and it has not gone anywhere."""
+        toks = blob.split()
+        used = set()
+        for ph in self.phrases:
+            n = max(1, len(ph.split()))
+            for i in range(len(toks) - n + 1):
+                if fuzz.ratio(ph, " ".join(toks[i:i + n])) >= max(self.threshold, 80):
+                    used.update(range(i, i + n))
+        left = "".join(re.sub(r"[^a-z]", "", t) for i, t in enumerate(toks)
+                       if i not in used and t not in ("xp", "assist"))
+        return len(left) >= 5
+
+    def _expire_credits(self, on_screen: dict, blob: str) -> None:
+        """Lower a kind's credit once its popup has been gone absence_frames."""
+        for kind, have in list(self._credit.items()):
+            seen = on_screen.get(kind, 0)
+            if not seen and blob and any(
+                    phrase_matches(ph, blob, self.threshold)
+                    for ph in self.phrases if self._family[ph] == kind):
+                seen = 1        # still there, just too fused to count cleanly
+            if seen >= have:
+                self._short[kind] = 0
+                continue
+            if blob and self._unread_text(blob):
+                continue        # some popup is up there that we can't read
+            self._short[kind] = self._short.get(kind, 0) + 1
+            if self._short[kind] >= self.absence_frames * CHAIN_ABSENCE:
+                self._credit[kind] = seen
+                self._short[kind] = 0
+                self._rearmed.add(kind)
 
     def process_frame(self, lines: Iterable[str], now: float) -> Optional[KillEvent]:
         """Single-event view of process_frame_all (kept for callers that only

@@ -49,6 +49,10 @@ popup_confirm_frames: 1      # popup must persist this many frames in a row to c
 popup_absence_frames: 3      # popup must vanish this many frames before it can re-fire
 popup_cooldown_seconds: 2.0  # minimum seconds between kills — stops a single popup
                              # whose OCR flickers from counting twice
+popup_chain: true            # count popups that overlap: an elim landing as the down
+                             # fades is a second popup even though the screen never
+                             # went blank. false = the old counting, which only saw
+                             # a new popup when MORE were on screen than before.
 # If any of these appear on screen, skip the WHOLE frame. Only use this for
 # screens where you genuinely can't get a kill (death / exfil summary) — NOT
 # for NPC popups, because those stack on-screen next to your real kill popups,

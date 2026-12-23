@@ -238,7 +238,7 @@ def load_config(path=CONFIG_PATH) -> dict:
 PROFILE_KEYS = frozenset({
     "game_name", "popup_trigger_phrases", "popup_match_threshold",
     "popup_confirm_frames", "popup_absence_frames", "popup_cooldown_seconds",
-    "detection_mode", "detect_region_frac", "detect_region", "require_reward",
+    "popup_chain", "detection_mode", "detect_region_frac", "detect_region", "require_reward",
     "suppress_phrases", "overlay_events", "theme", "kill_coalesce_seconds",
     # teach.PROFILE_DEFAULTS: Marathon-only systems a new game starts with off
     "capture_exfil_stats", "runner_detection", "squad_stats", "team_wipe",
@@ -376,6 +376,7 @@ def build_detector(cfg: dict):
         confirm_frames=cfg.get("popup_confirm_frames", 1),
         require_reward=cfg.get("require_reward", True),
         cooldown_seconds=cfg.get("popup_cooldown_seconds", 2.0),
+        chain=cfg.get("popup_chain", True),
     )
     return det, "popup"
 
