@@ -154,6 +154,20 @@ def test_reconcile_elims_tops_up_to_game(exfil, capsys):
     assert "[reconcile] game credited more runner elims than detected — added 2" in out
 
 
+def test_a_missed_down_whose_elim_was_read_is_one_kill(exfil):
+    """Two runners: one read as an elim only, the other missed altogether. The
+    elim is already in the headline, so the panel's 2 downs mean 2 kills, not 3."""
+    panels, _logged = exfil
+    panels.append({"runners_downed": 2, "runner_elims": 1, "runner_damage": 300,
+                   "outcome": "died"})
+    s = _session(count=1, elims=1, session_tags=["elim"], match_tags=["elim"],
+                 _open_downs=[1.0], _elim_open=True)
+    _pass(s)
+    assert s["count"] == 2
+    assert s["downs"] == 2 and s["elims"] == 1
+    assert s["_open_downs"] == [] and not s["_elim_open"]    # clean next match
+
+
 def test_headline_floor_uses_per_match_count_base(exfil, capsys):
     """07-27 m6 as the SECOND match of a session: the floor must compare this
     match's kills, not the session total, or it never fires after match 1."""

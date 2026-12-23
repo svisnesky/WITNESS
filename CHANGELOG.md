@@ -39,6 +39,9 @@ The first version meant for people other than its author.
 - Detection: an elim, finisher or second down that lands while the last popup
   is still fading counts right away. It used to wait for the text to clear and
   was often lost. `popup_chain: false` brings the old behaviour back.
+- Kill count: finishing runners you already downed no longer adds kills when
+  fights overlap, run long, or end in a bleed-out or melee finish. A missed
+  down whose elim was read is not added a second time at exfil.
 - One skull per headshot. Precision downs used to stack two.
 - The last-one-standing check and the name reader grab only their corner of the
   screen.
