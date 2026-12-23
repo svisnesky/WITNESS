@@ -49,7 +49,25 @@ SETTINGS = {
     "youtube_upload_session_reel": (False, bool),  # auto-upload session reel
     "youtube_upload_match_reels": (False, bool),   # auto-upload each match reel
     "youtube_upload_shorts": (False, bool),        # auto-upload each Short
+    # Features that could only be switched in config.yaml.
+    "gamertag": ("", str),                  # your exact in-game name
+    "announcer_player_name": ("", str),     # how the announcer says it
+    "popup_chain": (True, bool),            # count overlapping popups
+    "squad_stats": (True, bool),
+    "runner_detection": (True, bool),
+    "ignore_map_locations": (True, bool),
+    "detection_canary": (True, bool),
+    "check_black_capture": (True, bool),
+    "make_session_reel": (True, bool),
+    "reel_tight_cuts": (True, bool),
+    "play_of_the_night": (True, bool),
+    "loot_goblin_decal": (True, bool),
+    "witness_report_voice": (True, bool),
+    "tts_online": (True, bool),
 }
+
+# Longest text a dashboard field may save (a gamertag is far shorter).
+_TEXT_MAX = 40
 
 # One-tap MODES: named bundles applied over the toggles above (through the
 # same validated apply path). A mode is a starting point, not a lock — every
@@ -168,7 +186,106 @@ SETTINGS_META = [
     ("youtube_upload_match_reels", "YouTube: match reels"),
     ("youtube_upload_shorts", "YouTube: Shorts (quota-heavy)"),
     ("play_sound", "PC beep on kill"),
+    ("gamertag", "Your gamertag"),
+    ("announcer_player_name", "Announcer calls you"),
+    ("popup_chain", "Count overlapping popups"),
+    ("squad_stats", "Squad stats"),
+    ("runner_detection", "Runner detection"),
+    ("ignore_map_locations", "Ignore map names"),
+    ("detection_canary", "Broken-detection alarm"),
+    ("check_black_capture", "Black-recording alarm"),
+    ("make_session_reel", "Session reel"),
+    ("reel_tight_cuts", "Tight cuts"),
+    ("play_of_the_night", "Play of the Night"),
+    ("loot_goblin_decal", "Loot Goblin decal"),
+    ("witness_report_voice", "Report read aloud"),
+    ("tts_online", "Online neural voice"),
 ]
+
+# How the panel lays those out: (group, keys). Anything in SETTINGS_META that
+# isn't listed here still shows, in a last group, so a new setting can't vanish.
+SETTINGS_GROUPS = [
+    ("You", ["gamertag", "announcer_player_name"]),
+    ("Detection", ["popup_chain", "kill_coalesce_seconds", "capture_exfil_stats",
+                   "squad_stats", "runner_detection", "track_names",
+                   "ignore_map_locations", "detection_canary",
+                   "check_black_capture"]),
+    ("On screen", ["show_overlays", "overlay_multikill", "overlay_clip_saved",
+                   "overlay_reel_ready", "team_wipe", "heat_streaks",
+                   "heat_overlays", "auto_sweat"]),
+    ("Sound", ["announcer_medals", "heat_callouts", "tts_online", "play_sound",
+               "splash_sound"]),
+    ("Reels and Shorts", ["make_match_reels", "make_session_reel",
+                          "play_of_the_night", "reel_tight_cuts", "reel_music",
+                          "reel_music_volume", "reel_announcer", "make_montage",
+                          "make_shorts", "shorts_labels"]),
+    ("End of the night", ["witness_report", "witness_report_voice", "make_card",
+                          "loot_goblin_decal"]),
+    ("YouTube", ["youtube_upload_montage", "youtube_upload_session_reel",
+                 "youtube_upload_match_reels", "youtube_upload_shorts"]),
+]
+
+# One line each, shown under the label.
+SETTINGS_HELP = {
+    "gamertag": "Exactly as it shows in game. Turns on victim names, the Menace "
+                "Report and streamer alerts.",
+    "announcer_player_name": "Spell it how it sounds. Blank = \"your runner\".",
+    "popup_chain": "An elim landing while the down is still fading counts as its "
+                   "own popup. Applies at the next START.",
+    "kill_coalesce_seconds": "Kills this close together share one clip.",
+    "capture_exfil_stats": "Reads the summary screen and checks the count "
+                           "against the game's own numbers.",
+    "squad_stats": "Logs your teammates' panels too, for the leaderboard.",
+    "runner_detection": "Reads which runner you deployed as.",
+    "track_names": "Reads who you downed off the kill feed. Needs your gamertag.",
+    "ignore_map_locations": "Keeps places like Algae Ponds out of the names.",
+    "detection_canary": "Tells you if a game patch quietly broke detection. "
+                        "Applies at the next START.",
+    "check_black_capture": "Warns you when OBS is recording a black screen.",
+    "show_overlays": "Master switch for everything flashed over the game. The "
+                     "black-recording warning still shows.",
+    "overlay_multikill": "DOUBLE KILL, TRIPLE KILL and up.",
+    "overlay_clip_saved": "Small chip, bottom right, each time a clip lands.",
+    "overlay_reel_ready": "When the match reel finishes rendering.",
+    "team_wipe": "Three different runners down within two minutes.",
+    "heat_streaks": "Master switch for streaks, FIRST BLOOD and SHARPSHOOTER.",
+    "heat_overlays": "Shows them over the game.",
+    "auto_sweat": "Last one standing: all flair goes quiet, clips keep rolling.",
+    "announcer_medals": "\"Double kill!\" in your ears, mid-match.",
+    "heat_callouts": "Says the streaks out loud. Needs medal call-outs on.",
+    "tts_online": "Microsoft's voice: the text it reads is sent to them. Off = "
+                  "the robotic Windows voice, nothing leaves the PC.",
+    "play_sound": "A short beep from the PC itself.",
+    "splash_sound": "The boom when WITNESS opens.",
+    "make_match_reels": "A reel of the match about 30 seconds after exfil.",
+    "make_session_reel": "One reel of the whole night when you press STOP.",
+    "play_of_the_night": "The single best clip of the night, cut on its own.",
+    "reel_tight_cuts": "Starts each clip just before the kill. Off = the whole "
+                       "replay buffer.",
+    "reel_music": "Uses whatever is in the music folder.",
+    "reel_music_volume": "Under the game audio. 0.08 is quiet background.",
+    "reel_announcer": "Renders a second version of each reel with a voiceover.",
+    "make_montage": "Every clip, back to back, no cards.",
+    "make_shorts": "A 1080x1920 version of every clip. Slow, and uses disk.",
+    "shorts_labels": "Puts DOWN + FINISHER and the like on each Short.",
+    "witness_report": "The written case file at the end of the night.",
+    "witness_report_voice": "Also renders it as audio.",
+    "make_card": "A shareable stats image for the session.",
+    "loot_goblin_decal": "Stamps the match's top looter on a copy of the exfil "
+                         "screenshot.",
+    "youtube_upload_montage": "Uploads by itself at the end of the session.",
+    "youtube_upload_session_reel": "Uploads by itself at the end of the session.",
+    "youtube_upload_match_reels": "One upload per match.",
+    "youtube_upload_shorts": "YouTube allows about 6 uploads a day in total.",
+}
+
+
+def _settings_payload(state) -> dict:
+    listed = {k for _g, keys in SETTINGS_GROUPS for k in keys}
+    rest = [k for k, _l in SETTINGS_META if k not in listed]
+    return {"settings": state.get_settings(), "meta": SETTINGS_META,
+            "modes": MODES, "help": SETTINGS_HELP,
+            "groups": SETTINGS_GROUPS + ([("More", rest)] if rest else [])}
 
 
 class LiveState:
@@ -204,6 +321,14 @@ class LiveState:
         # window-app user could see it (pythonw has no console).
         self.last_error = ""
         self.starting = False
+        # Every tag in the order it landed, match breaks included: what
+        # count_events needs to tell a finisher on your own elim from a new one.
+        self.order = []
+        # What the timeline and pace line draw: one entry per kill row, with
+        # when it landed. The feed can't serve that: it holds 30 lines and
+        # streak notices push the kills out.
+        self.timeline = []
+        self.match = 1
         # 'ip:port' addresses a phone/iPad on the same Wi-Fi can open, best
         # first. Filled once by start_web when it serves the LAN. No scheme:
         # the page adds it.
@@ -235,6 +360,9 @@ class LiveState:
             self.reels.clear()
             self.replays.clear()
             self.tag_counts = {}
+            self.order = []
+            self.timeline = []
+            self.match = 1
             self.heat = {}
             # a new session re-runs its own checks; an alert from the last
             # one (e.g. black capture) must not outlive it
@@ -448,7 +576,12 @@ class LiveState:
         with self._lock:
             if self._cfg is None:
                 return {}
-            return {k: self._cfg.get(k, d) for k, (d, _) in SETTINGS.items()}
+            out = {k: self._cfg.get(k, d) for k, (d, _) in SETTINGS.items()}
+            for k, (_, typ) in SETTINGS.items():
+                if typ is str:
+                    out[k] = str(out[k] or "")     # YAML's bare `key:` is None
+            out["gamertag"] = _gamertag(self._cfg)  # absent key = older install
+            return out
 
     def apply_settings(self, changes: dict):
         """Validate + apply dashboard-changed settings to the live config and
@@ -461,6 +594,11 @@ class LiveState:
                 if k not in SETTINGS:
                     continue
                 _, typ = SETTINGS[k]
+                if typ is str:
+                    if isinstance(v, str):
+                        clean[k] = "".join(c for c in v if c.isprintable()
+                                           ).strip()[:_TEXT_MAX]
+                    continue
                 try:
                     clean[k] = bool(v) if typ is bool else max(0.0, float(v))
                 except (TypeError, ValueError):
@@ -522,8 +660,47 @@ class LiveState:
         with self._lock:
             self.count = count
             self.tag_counts[tag] = self.tag_counts.get(tag, 0) + 1
+            self.order.append(tag)
+            self._mark(tag)
             self.events.appendleft(
-                {"time": time.strftime("%H:%M:%S"), "tag": tag, "text": (text or "")[:60]})
+                {"time": time.strftime("%H:%M:%S"), "tag": tag,
+                 "text": _feed_text(text)[:60]})
+
+    def _mark(self, tag) -> None:
+        """One timeline entry (lock held)."""
+        t = int(time.monotonic() - self._mono) if self._mono is not None else 0
+        self.timeline.append({"t": max(0, t), "tag": tag, "m": self.match,
+                              "n": self.count})
+        del self.timeline[:-TIMELINE_MAX]
+
+    def record_precision(self, text=""):
+        """A headshot on a down. It is the same runner, so no kill and no row of
+        its own: the down's row and marker get the skull. With no down to hang
+        it on (that popup was misread) it gets a row, or it would vanish."""
+        with self._lock:
+            self.tag_counts["precision"] = self.tag_counts.get("precision", 0) + 1
+            self.order.append("precision")
+            now = time.monotonic() - self._mono if self._mono is not None else 0
+            last = self.timeline[-1] if self.timeline else None
+            row = next((e for e in self.events if e.get("tag") == "down"), None)
+            if (last and row and last["tag"] == "down" and not last.get("hs")
+                    and now - last["t"] <= PRECISION_WINDOW):
+                last["hs"] = row["hs"] = True
+                return
+            self._mark("precision")
+            self.events.appendleft({"time": time.strftime("%H:%M:%S"),
+                                    "tag": "precision",
+                                    "text": _feed_text(text)[:60]})
+
+    def match_break(self):
+        """The exfil screen: whatever lands next belongs to the next match."""
+        with self._lock:
+            try:
+                import exfil_stats
+                self.order.append(exfil_stats.MATCH_BREAK)
+            except Exception:
+                pass
+            self.match += 1
 
     def annotate_last_kill(self, name: str):
         """Append the victim's gamertag to the newest kill row in the feed
@@ -577,6 +754,9 @@ class LiveState:
                                      key=lambda a: a.get("since", 0)),
                     "tags": dict(self.tag_counts),
                     "downs": _tile_downs(self.tag_counts),
+                    "elims": _tile_elims(self.order),
+                    "match": self.match,
+                    "timeline": [dict(e) for e in self.timeline],
                     "events": list(self.events),
                     "reels": [{"i": i, "label": r["label"], "time": r["time"]}
                               for i, r in enumerate(self.reels)],
@@ -597,6 +777,30 @@ def _tile_downs(tag_counts) -> int:
         return int(exfil_stats.count_events(tags)[0])
     except Exception:
         return int(counts.get("down", 0) or 0) + int(counts.get("manual_kill", 0) or 0)
+
+
+def _tile_elims(order) -> int:
+    """The ELIMS bar: count_events again, so it is the number the exfil audit
+    checks. Order matters here (a FINISHER on your own elim is that elim)."""
+    try:
+        import exfil_stats
+        return int(exfil_stats.count_events(list(order))[1])
+    except Exception:
+        return sum(1 for t in order if t in ("kill", "elim"))
+
+
+# Timeline entries kept (a heavy night is ~100), and how long after a down a
+# PRECISION popup can still be about that down.
+TIMELINE_MAX = 300
+PRECISION_WINDOW = 8.0
+
+
+def _feed_text(text) -> str:
+    """The popup as the game shows it. EasyOCR reads DOWN as DOIN nearly every
+    time and the finisher's icon as '5z'; the feed printed both."""
+    t = _re.sub(r"\bDOIN\b", "DOWN", str(text or ""))
+    t = _re.sub(r"\b5T?z\b\s*", "", t)
+    return _re.sub(r"\s{2,}", " ", t).strip()
 
 
 def _esc(s):
@@ -950,13 +1154,21 @@ def _session_recaps(base_dir: str):
 
 
 def _dir_size(path: str) -> int:
+    # scandir, because on Windows the listing already carries each file's size;
+    # getsize() went back to the disk once per clip, for every session.
     total = 0
-    for root, _dirs, files in os.walk(path):
-        for f in files:
-            try:
-                total += os.path.getsize(os.path.join(root, f))
-            except OSError:
-                pass
+    try:
+        with os.scandir(path) as entries:
+            for e in entries:
+                try:
+                    if e.is_dir(follow_symlinks=False):
+                        total += _dir_size(e.path)
+                    else:
+                        total += e.stat().st_size
+                except OSError:
+                    pass
+    except OSError:
+        pass
     return total
 
 
@@ -1072,11 +1284,12 @@ def _archive_page(base_dir: str, record_dir: str) -> str:
                       f'target="_blank" rel="noopener">on YouTube &#8599;</a>')
             else:
                 yt = (f'<button class="mini yt" data-s="{_esc(s["id"])}" '
-                      f'data-f="{_esc(rel)}" onclick="ytUpload(this)">'
+                      f'data-f="{_esc(rel)}" onclick="ytUpload(this)" '
+                      f'data-tip="Send this video from the PC to your channel">'
                       f'Upload to YouTube</button>')
             rows += (f'<div class="mrow"><span class="play">&#9658;</span>'
                      f'<a class="ml" href="{u}" target="_blank">{_esc(label)}</a>'
-                     f'<a class="dl" href="{u}&dl=1">save</a>{yt}</div>')
+                     f'<a class="dl" href="{u}&dl=1" data-tip="Download it to this device">save</a>{yt}</div>')
         if not rows:
             rows = '<div class="rc none">no reels/replays kept for this session</div>'
         report_html = (f'<h4>WITNESS Report</h4><pre class="report">{_esc(s["report"])}</pre>'
@@ -1107,6 +1320,7 @@ def _archive_page(base_dir: str, record_dir: str) -> str:
           <h4>Matches</h4>{rec_html}{warn}{report_html}
           <h4>Watch / share</h4>{rows}{pick}
           <div class="mrow"><button class="mini rb"
+            data-tip="Render them again from the clips on disk. Takes a few minutes"
             onclick="rebuild('{_esc(s['id'])}',this)">Rebuild reels</button>
             <span class="meta">re-renders the montage, reels and Shorts from the
             clips on disk &mdash; takes a few minutes</span></div></details>""")
@@ -1274,7 +1488,7 @@ def _stats_page(base_dir: str, cfg=None) -> str:
     if victims or killers:
         menace_html = ""
         if victims:
-            menace_html += ('<h3>Menace report — runners you downed</h3>'
+            menace_html += ('<h3>Menace report: runners you downed</h3>'
                             + names_table(victims, "hog", "MENACED", "Last downed"))
         if killers:
             menace_html += ('<h3>Downed you</h3>'
@@ -1295,7 +1509,7 @@ def _stats_page(base_dir: str, cfg=None) -> str:
                "best_streak": 0, "current_streak": 0}
     if rec["exfils"] or rec["deaths"]:
         surv = f"{rec['survival_pct']}%" if rec["survival_pct"] is not None else "—"
-        record_html = ('<h3>Record</h3><div class="tiles">'
+        record_html = ('<h3>Record</h3><div class="tiles four">'
                        f'<div class="tile"><div class="tn">{rec["exfils"]}</div>'
                        f'<div class="tl">Exfils</div></div>'
                        f'<div class="tile"><div class="tn">{rec["deaths"]}</div>'
@@ -1626,11 +1840,8 @@ def start_web(state, port, base_dir, host="0.0.0.0"):
                     self._send(json.dumps(state.snapshot()).encode(),
                                "application/json", cache=False)
                 elif path == "/config":
-                    self._send(json.dumps({
-                        "settings": state.get_settings(),
-                        "meta": SETTINGS_META,
-                        "modes": MODES,
-                    }).encode(), "application/json", cache=False)
+                    self._send(json.dumps(_settings_payload(state)).encode(),
+                               "application/json", cache=False)
                 elif path == "/stats":
                     self._send(apply_theme(_stats_page(base_dir, state._cfg),
                                            state._cfg).encode("utf-8"),
@@ -1941,6 +2152,109 @@ def _fill_lan_urls(state, port):
         state.lan_urls = []
 
 
+# Shared by all four pages: hover labels, the "?" panel, Esc / click-outside to
+# close, and a visible keyboard focus. Any element with data-tip="..." gets a
+# label 90 ms after the mouse lands on it (native title= takes about a second,
+# and is never shown for keyboard users). Touch never triggers it.
+UI_KIT = """<style>
+  .tip { position:fixed; z-index:90; max-width:270px; background:#1c1c2a; color:var(--text);
+    border:1px solid rgba(145,132,217,.45); border-radius:8px; padding:7px 10px;
+    font:500 12px/1.45 var(--ui); letter-spacing:0; text-transform:none; text-align:left;
+    pointer-events:none; opacity:0; transition:opacity .08s; left:0; top:0;
+    box-shadow:0 10px 30px -8px rgba(0,0,0,.7); }
+  .tip.on { opacity:1; }
+  .qbtn { flex:none; width:34px; height:34px; border-radius:50%; cursor:pointer;
+    background:var(--surface); color:var(--accent-light); border:1px solid var(--sborder);
+    font:700 14px var(--ui); }
+  .qbtn:hover { border-color:var(--accent); }
+  .top .qbtn { margin-left:auto; }
+  a:focus-visible, button:focus-visible, input:focus-visible, summary:focus-visible,
+  [role=button]:focus-visible, .switch input:focus-visible + .slider {
+    outline:2px solid var(--accent-light); outline-offset:2px; }
+  .uh { display:none; position:fixed; inset:0; z-index:60; background:rgba(6,6,12,.86);
+    align-items:center; justify-content:center; flex-direction:column; padding:16px; }
+  .uh.open { display:flex; }
+  .uhbox { background:#12121c; border:1px solid var(--sborder); border-radius:14px;
+    padding:20px 22px; max-width:560px; width:100%; max-height:80vh; overflow-y:auto;
+    text-align:left; box-shadow:0 24px 60px -18px rgba(0,0,0,.7); }
+  .uhbox h2 { margin:0 0 14px; font:700 12px var(--ui); letter-spacing:.14em;
+    text-transform:uppercase; color:var(--accent-light); }
+  .uhbox h3 { color:var(--accent-light); font:700 11px var(--ui); letter-spacing:.14em;
+    text-transform:uppercase; margin:18px 0 6px; }
+  .uhbox p { color:var(--text); font:500 13px/1.5 var(--ui); margin:0 0 4px; }
+  .uhbox .m { color:var(--muted); }
+  .uhbox code { color:var(--accent-light); font:500 12px var(--mono); }
+  .uh .close { margin-top:14px; background:var(--surface); color:var(--text);
+    border:1px solid var(--sborder); border-radius:8px; padding:10px 26px;
+    font:600 13px var(--ui); cursor:pointer; }
+</style>
+<script>
+(function(){
+  var tip = null, timer = 0, on = null;
+  function hide(){ clearTimeout(timer); on = null; if (tip) tip.className = 'tip'; }
+  function show(el){
+    var text = el.getAttribute('data-tip');
+    if (!text || !el.isConnected) return;
+    if (!tip){ tip = document.createElement('div'); tip.className = 'tip';
+      tip.setAttribute('role', 'tooltip'); document.body.appendChild(tip); }
+    tip.textContent = text;
+    var r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    var x = Math.min(Math.max(8, r.left + r.width/2 - w/2), innerWidth - w - 8);
+    var y = r.bottom + 8;
+    if (y + h > innerHeight - 8) y = Math.max(8, r.top - h - 8);
+    tip.style.left = x + 'px'; tip.style.top = y + 'px';
+    tip.className = 'tip on';
+  }
+  function target(e){ return e.target.closest ? e.target.closest('[data-tip]') : null; }
+  document.addEventListener('pointerover', function(e){
+    if (e.pointerType === 'touch') return;
+    var el = target(e);
+    if (el === on) return;
+    hide(); on = el;
+    if (el) timer = setTimeout(function(){ show(el); }, 90);
+  });
+  document.addEventListener('focusin', function(e){
+    var el = target(e);
+    if (el && el.matches(':focus-visible')){ hide(); on = el; show(el); }
+  });
+  document.addEventListener('focusout', hide);
+  document.addEventListener('pointerdown', hide);
+  addEventListener('scroll', hide, true);
+
+  // The "?" panel, and one way out of every overlay on every page.
+  var back = null;
+  window.openHelp = function(){
+    back = document.activeElement;
+    var m = document.getElementById('helpmodal');
+    m.classList.add('open'); m.querySelector('.close').focus({preventScroll:true});
+  };
+  window.closeHelp = function(){
+    document.getElementById('helpmodal').classList.remove('open');
+    if (back && back.focus) back.focus();
+  };
+  function closeTop(m){ var b = m.querySelector('.close'); if (b) b.click(); }
+  document.addEventListener('keydown', function(e){
+    if (e.key !== 'Escape') return;
+    hide();
+    var open = document.querySelectorAll('.uh.open, .modal.open');
+    if (open.length) closeTop(open[open.length - 1]);
+  });
+  document.addEventListener('click', function(e){
+    var c = e.target.classList;
+    if (c && c.contains('open') && (c.contains('uh') || c.contains('modal'))) closeTop(e.target);
+  });
+})();
+</script>"""
+
+_HELP_BTN = ('<button class="qbtn" onclick="openHelp()" aria-label="How this page works" '
+             'data-tip="How this page works">?</button>')
+
+
+def _help_panel(title: str, body: str) -> str:
+    return (f'<div class="uh" id="helpmodal"><div class="uhbox"><h2>{title}</h2>{body}</div>'
+            '<button class="close" onclick="closeHelp()">Close</button></div>')
+
+
 ARCHIVE_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>WITNESS &mdash; Archive</title>
@@ -2002,11 +2316,16 @@ ARCHIVE_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
   .mini:disabled { opacity:.65; cursor:default; border-color:var(--sborder);
     color:var(--muted); text-transform:none; letter-spacing:.02em; }
   .rb { margin-right:10px; }
+  @media(max-width:820px){ .wrap { padding-left:16px; padding-right:16px; }
+    .top { flex-wrap:wrap; } .nav { order:3; width:100%; margin-left:0; }
+    .mrow { flex-wrap:wrap; } .ml { flex:1 1 60%; } .meta { float:none; } }
 </style></head><body><div class="wrap">
   <div class="top"><img src="/skull.png" alt=""><span class="wm">WITNESS</span>
     <nav class="nav"><a href="/">Live</a><a href="/clips">Clips</a>
       <a href="/stats">Stats</a><a class="on" href="/archive">Archive</a>
-      <a href="/archive" title="Refresh — new reels finish rendering after you stop">&#8635; Refresh</a></nav></div>
+      <a href="/#settings">Settings</a>
+      <a href="/archive" data-tip="Look again. New reels finish rendering after you stop">&#8635; Refresh</a></nav>
+    %%HELPBTN%%</div>
   <div class="kick">Archive</div>
   <h2>Every session, kept</h2>
   <p class="sub">Tap a reel to watch; "save" downloads it for sharing (Files &rarr; share sheet &rarr; group chat).</p>
@@ -2034,7 +2353,7 @@ ARCHIVE_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
       }
       if (st.state === 'failed'){
         btn.disabled = false; btn.textContent = 'Retry upload';
-        btn.title = st.error || 'upload failed';
+        btn.dataset.tip = st.error || 'upload failed';
         var why = btn.nextElementSibling;
         if (!why || !why.classList.contains('yterr')){
           why = document.createElement('span'); why.className = 'meta yterr';
@@ -2090,7 +2409,7 @@ ARCHIVE_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
       .catch(function(e){ btn.textContent = 'failed: ' + e; btn.disabled = false; });
   }
 </script>
-</body></html>"""
+%%KIT%%%%HELP%%</body></html>"""
 
 STATS_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -2123,6 +2442,8 @@ STATS_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
   h3 { color:var(--muted); font:600 11px var(--mono); letter-spacing:.2em; text-transform:uppercase;
     margin:28px 0 12px; }
   .tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+  .tiles.four { grid-template-columns:repeat(4,1fr); }
+  @media(max-width:820px){ .tiles.four { grid-template-columns:repeat(2,1fr); } }
   @media(max-width:520px){ .tiles{ grid-template-columns:repeat(2,1fr); } }
   .tile { background:var(--surface); border:1px solid var(--sborder); border-radius:12px;
     padding:20px 22px; }
@@ -2151,10 +2472,17 @@ STATS_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
     letter-spacing:.06em; padding:3px 8px; border-radius:5px; }
   .empty2 { color:var(--muted); font:400 13px var(--ui); background:var(--surface);
     border:1px solid var(--sborder); border-radius:12px; padding:20px; }
+  .empty2 a { color:var(--accent-light); }
+  th:first-child, td:first-child { width:1%; padding-right:0; }
+  @media(max-width:820px){ .wrap { padding-left:16px; padding-right:16px; }
+    .top { flex-wrap:wrap; } .nav { order:3; width:100%; margin-left:0; }
+    .tile { padding:16px; } .tile .tn { font-size:30px; } th, td { padding:12px; } }
 </style></head><body><div class="wrap">
   <div class="top"><img src="/skull.png" alt=""><span class="wm">WITNESS</span>
     <nav class="nav"><a href="/">Live</a><a href="/clips">Clips</a>
-      <a class="on" href="/stats">Stats</a><a href="/archive">Archive</a></nav></div>
+      <a class="on" href="/stats">Stats</a><a href="/archive">Archive</a>
+      <a href="/#settings">Settings</a></nav>
+    %%HELPBTN%%</div>
   <div class="kick">Career</div>
   <h2>Career stats</h2>
   <p class="sub">From every exfil screen WITNESS has captured. It only gets deeper from here.</p>
@@ -2162,7 +2490,7 @@ STATS_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
   %%RECORD%%
   %%SQUAD%%
   %%MENACE%%
-</div></body></html>"""
+</div>%%KIT%%%%HELP%%</body></html>"""
 
 PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -2182,7 +2510,7 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
     --sec:#b9b9c6; --dim:#5f6572;
     --accent-light:#c7bdff; --accent-deep:#7a6dc7;
     --surface:rgba(255,255,255,.03); --sborder:rgba(255,255,255,.07);
-    --down:#c7ccd6; --precision:var(--accent); --finisher:#f5a623; --assist:#37cabb;
+    --down:#c7ccd6; --precision:var(--accent); --finisher:#f5a623; --elim:#ff8a7a;
     --green:#5bd66b; --danger-br:#ff6a58;
     --ground:radial-gradient(120% 90% at 78% -10%, #20203a 0%, #14141f 46%, #0e0e16 100%);
     --ui:'Inter',system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
@@ -2215,7 +2543,7 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
     border:1px solid rgba(145,132,217,.28); border-radius:10px; overflow-x:auto;
     font:500 12px/1.5 var(--mono); color:var(--sec); white-space:pre-wrap; }
   .phoneurl { margin:-14px 0 20px; font:500 12.5px var(--ui); color:var(--muted); }
-  .phoneurl b, .help b.addr { color:var(--accent-light); font:600 13px var(--mono);
+  .phoneurl b, .uhbox b.addr { color:var(--accent-light); font:600 13px var(--mono);
     user-select:text; -webkit-user-select:text; }
   .phoneurl .also { color:var(--dim); font:500 11.5px var(--mono); user-select:text; }
   .errbox { margin-bottom:22px; border:1px solid var(--danger); border-radius:14px;
@@ -2241,7 +2569,8 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
     border-radius:7px; cursor:pointer; white-space:nowrap; text-decoration:none; }
   .nav a:hover { color:var(--sec); }
   .nav a.on { color:var(--text); background:var(--surface); }
-  .runbtn { margin-left:auto; background:transparent; border:1px solid rgba(255,75,66,.5);
+  .bar .qbtn { margin-left:auto; }
+  .runbtn { background:transparent; border:1px solid rgba(255,75,66,.5);
     color:var(--danger-br); border-radius:9px; padding:9px 20px;
     font:700 11px var(--ui); letter-spacing:.08em; text-transform:uppercase;
     cursor:pointer; transition:background .15s, transform .1s, color .15s; }
@@ -2256,7 +2585,10 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
   /* hero: count + sparkline | breakdown + actions */
   .hero { display:grid; grid-template-columns:1.15fr .85fr; gap:26px; align-items:start; }
   .killrow { display:flex; align-items:flex-end; gap:18px; }
-  .big { font-size:150px; line-height:.82; font-weight:900; letter-spacing:-.04em;
+  /* The gradient only paints inside the box, so the box has to hold the whole
+     glyph: tight line-height and negative tracking used to shave its edges. */
+  .big { font-size:150px; line-height:1; margin:-.09em 0; padding-right:.05em;
+    font-weight:900; letter-spacing:-.04em;
     background:linear-gradient(180deg,var(--accent-light),var(--accent));
     -webkit-background-clip:text; background-clip:text; color:transparent;
     font-variant-numeric:tabular-nums; }
@@ -2267,6 +2599,9 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
   .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:9px;
     background:var(--muted); }
   .status.live .dot { background:var(--green); box-shadow:0 0 10px var(--green); }
+  .status.off #statustext { color:var(--danger-br); }
+  .status.off .dot { background:var(--danger); }
+  .stale .big, .stale .bars, .stale .spark, .stale .tl, .stale .heatchip, .stale .cta { opacity:.4; }
   .sub { color:var(--dim); font:500 13px var(--ui); margin-top:5px; }
   .heatchip { display:inline-block; margin-top:9px; padding:5px 11px;
     border:1px solid; border-radius:7px; font:700 11px var(--mono);
@@ -2282,13 +2617,13 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
   .brow { }
   .barhd { display:flex; justify-content:space-between; font:600 12px var(--ui); margin-bottom:5px; }
   .barhd .lb.down{color:var(--down);} .barhd .lb.precision{color:var(--accent);}
-  .barhd .lb.finisher{color:var(--finisher);} .barhd .lb.assist{color:var(--assist);}
+  .barhd .lb.finisher{color:var(--finisher);} .barhd .lb.elim{color:var(--elim);}
   .barhd .vn { color:var(--muted); font-variant-numeric:tabular-nums; }
   .track { height:8px; border-radius:4px; background:#20232e; overflow:hidden; }
   .fill { height:100%; border-radius:4px; width:0; transition:width .4s ease; }
   .fill.down{background:var(--down);} .fill.precision{background:var(--accent);}
-  .fill.finisher{background:var(--finisher);} .fill.assist{background:var(--assist);}
-  .cta { display:flex; gap:9px; margin-top:8px; }
+  .fill.finisher{background:var(--finisher);} .fill.elim{background:var(--elim);}
+  .cta { display:flex; gap:9px; margin-top:20px; }
   .btn { flex:1; border-radius:9px; padding:13px; font:700 12px var(--ui);
     letter-spacing:.06em; text-transform:uppercase; cursor:pointer;
     transition:transform .1s, filter .15s, background .15s; }
@@ -2314,9 +2649,14 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
   .mk { position:absolute; top:11px; width:34px; height:34px; border-radius:8px;
     transform:translateX(-50%); display:flex; align-items:center; justify-content:center;
     font:700 11px var(--ui); background:#22262f; border:1px solid #333a46; color:var(--down); }
-  .mk.precision{ background:rgba(145,132,217,.16); border-color:var(--accent); color:var(--accent-light); }
-  .mk.finisher{ background:rgba(245,166,35,.16); border-color:var(--finisher); color:var(--finisher); }
-  .mk.assist{ background:rgba(55,202,187,.16); border-color:var(--assist); color:var(--assist); }
+  .mk.hs { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); background:#262338; color:var(--accent-light); }
+  .mk.hs img { height:29px; }
+  .mk.precision{ background:#262338; border-color:var(--accent); color:var(--accent-light); }
+  .mk.finisher{ background:#3a2d18; border-color:var(--finisher); color:var(--finisher); }
+  .mk.kill, .mk.elim { background:#33201f; border-color:rgba(255,138,122,.6); color:var(--elim); }
+  .mk.manual_kill { background:#1b2c20; border-color:rgba(91,214,107,.6); color:var(--green); }
+  .tight .mk { width:10px; height:34px; border-radius:4px; font-size:0; }
+  .tight .mk img { display:none; }
   .tlempty { position:absolute; inset:0; display:flex; align-items:center;
     justify-content:center; color:var(--dim); font:500 12px var(--ui); }
 
@@ -2344,8 +2684,13 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
     padding:3px 8px; border-radius:5px; background:#1c2630; color:var(--muted); white-space:nowrap; }
   .precision .badge { background:var(--accent); color:#12121a; }
   .finisher .badge { background:var(--finisher); color:#12121a; }
-  .assist .badge { background:var(--assist); color:#12121a; }
-  .skull { height:15px; vertical-align:middle; }
+  .kill .badge, .elim .badge { background:rgba(255,77,61,.16); color:var(--elim); }
+  .manual_kill .badge { background:rgba(91,214,107,.16); color:var(--green); }
+  .streak .badge, .clutch .badge { background:transparent; color:var(--dim); padding-left:0; }
+  .row.streak, .row.clutch { background:transparent; color:var(--muted); padding-top:7px; padding-bottom:7px; }
+  .skull { height:24px; margin:-5px -4px; vertical-align:middle; }
+  .more { margin-top:8px; background:none; border:none; padding:8px 0; cursor:pointer;
+    color:var(--accent-light); font:600 12px var(--ui); }
   .empty { color:var(--dim); padding:20px 4px; font:500 13px var(--ui); }
 
   .ctrls { display:flex; gap:8px; margin-top:22px; max-width:400px; flex-wrap:wrap; }
@@ -2366,8 +2711,8 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
   .benchbtn:hover { background:rgba(145,132,217,.12); } .benchbtn:active { transform:scale(.97); }
   .benchbtn:disabled { opacity:.55; cursor:default; }
   .hint { color:var(--dim); font:500 11px var(--ui); margin-top:16px; line-height:1.5; opacity:.85; }
-  .ver { position:fixed; bottom:9px; right:14px; font:500 10px var(--mono);
-    color:var(--dim); letter-spacing:.08em; opacity:.6; z-index:5; }
+  .ver { margin-top:18px; text-align:right; font:500 10px var(--mono);
+    color:var(--dim); letter-spacing:.08em; }
 
   /* modals / settings / help (ported, theme-var based) */
   .modal { display:none; position:fixed; inset:0; background:rgba(0,0,0,.93);
@@ -2378,7 +2723,7 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
   .modal .close { background:var(--surface); color:var(--text); border:1px solid var(--sborder);
     border-radius:8px; padding:10px 26px; font:600 13px var(--ui); cursor:pointer; }
   .settings { background:#12121c; border:1px solid var(--sborder); border-radius:14px;
-    padding:18px; max-width:480px; width:100%; max-height:80vh; overflow-y:auto; text-align:left;
+    padding:18px 22px; max-width:580px; width:100%; max-height:80vh; overflow-y:auto; text-align:left;
     box-shadow:0 24px 60px -18px rgba(0,0,0,.7); }
   .settings h2 { margin:0 0 14px; font:700 12px var(--ui); letter-spacing:.14em;
     text-transform:uppercase; color:var(--accent-light); }
@@ -2401,18 +2746,24 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
     background:var(--muted); border-radius:50%; transition:transform .15s, background .15s; }
   .switch input:checked + .slider { background:var(--accent); }
   .switch input:checked + .slider:before { transform:translateX(22px); background:#12121a; }
-  .savedmsg { color:var(--accent-light); font:500 12px var(--ui); text-align:center; margin-top:10px; opacity:0; transition:opacity .3s; }
+  .savedmsg { color:var(--accent-light); font:600 12px var(--ui); height:16px; margin:10px 0 0; opacity:0; transition:opacity .2s; }
   .savedmsg.show { opacity:1; }
-  .help h3 { color:var(--accent-light); font:700 11px var(--ui); letter-spacing:.14em; text-transform:uppercase; margin:16px 0 6px; }
-  .help h3:first-of-type { margin-top:0; }
-  .help p { color:var(--text); font:500 13px var(--ui); line-height:1.5; margin:0 0 4px; }
-  .help .m { color:var(--muted); } .help code { color:var(--accent-light); font:500 12px var(--mono); }
+  .setgroup { margin:22px 0 2px; padding-bottom:6px; border-bottom:1px solid var(--sborder);
+    color:var(--accent-light); font:700 11px var(--ui); letter-spacing:.14em; text-transform:uppercase; }
+  .setrow .sl { min-width:0; }
+  .setrow .sd { display:block; margin-top:2px; color:var(--muted); font:500 11.5px/1.4 var(--ui); }
+  .setrow.idle { opacity:.45; }
+  .setrow input[type=text] { width:170px; flex:none; background:var(--bg); color:var(--text);
+    border:1px solid var(--sborder); border-radius:6px; padding:8px 10px; font:inherit;
+    user-select:text; -webkit-user-select:text; }
+  .setrow input[type=range] { accent-color:var(--accent); width:120px; }
+  .savedmsg.bad { color:var(--danger-br); }
 
   @media(max-width:820px){
     .wrap { padding:16px 16px calc(24px + env(safe-area-inset-bottom)); }
-    .bar { flex-wrap:wrap; }
+    .bar { flex-wrap:wrap; gap:10px 8px; }
+    .livepill { padding:6px 9px; } .runbtn { padding:9px 14px; }
     .nav { margin-left:0; order:3; width:100%; overflow-x:auto; }
-    .runbtn { margin-left:auto; }
     .hero { grid-template-columns:1fr; gap:18px; }
     .big { font-size:96px; }
     .killmeta { padding-bottom:8px; }
@@ -2428,9 +2779,10 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
       <a href="/clips">Clips</a>
       <a href="/stats">Stats</a>
       <a href="/archive">Archive</a>
-      <a onclick="openSettings()">Settings</a>
-      <a onclick="openHelp()">How to use</a>
+      <a href="#settings" onclick="openSettings();return false"
+        data-tip="Modes, toggles, your gamertag">Settings</a>
     </nav>
+    %%HELPBTN%%
     <button class="runbtn" id="runbtn" onclick="toggleRun()">START</button>
   </header>
   <div class="phoneurl" id="phoneurl" style="display:none"></div>
@@ -2470,21 +2822,23 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
     <div class="heroR">
       <div class="kick">Breakdown</div>
       <div class="bars">
-        <div class="brow"><div class="barhd"><span class="lb down">Downs</span><span class="vn" id="t_down">0</span></div><div class="track"><div class="fill down" id="b_down"></div></div></div>
-        <div class="brow"><div class="barhd"><span class="lb precision">Precision</span><span class="vn" id="t_precision">0</span></div><div class="track"><div class="fill precision" id="b_precision"></div></div></div>
-        <div class="brow"><div class="barhd"><span class="lb finisher">Finishers</span><span class="vn" id="t_finisher">0</span></div><div class="track"><div class="fill finisher" id="b_finisher"></div></div></div>
-        <div class="brow"><div class="barhd"><span class="lb assist">Assists</span><span class="vn" id="t_assist">0</span></div><div class="track"><div class="fill assist" id="b_assist"></div></div></div>
-      </div>
+        <div class="brow" data-tip="Runners you put down"><div class="barhd"><span class="lb down">Downs</span><span class="vn" id="t_down">0</span></div><div class="track"><div class="fill down" id="b_down"></div></div></div>
+        <div class="brow" data-tip="How many of those downs were headshots"><div class="barhd"><span class="lb precision">Precision</span><span class="vn" id="t_precision">0</span></div><div class="track"><div class="fill precision" id="b_precision"></div></div></div>
+        <div class="brow" data-tip="Runner elims, counted the way the exfil screen counts them"><div class="barhd"><span class="lb elim">Elims</span><span class="vn" id="t_elim">0</span></div><div class="track"><div class="fill elim" id="b_elim"></div></div></div>
+        <div class="brow" data-tip="Finishers. Each one is also an elim"><div class="barhd"><span class="lb finisher">Finishers</span><span class="vn" id="t_finisher">0</span></div><div class="track"><div class="fill finisher" id="b_finisher"></div></div></div>
+              </div>
       <div class="cta">
-        <button class="btn primary" id="clip" onclick="saveClip()">Save clip</button>
-        <button class="btn ghost" id="addk" onclick="addKill()">+1 Kill</button>
+        <button class="btn primary" id="clip" onclick="saveClip()"
+          data-tip="Save the last 30 seconds right now">Save clip</button>
+        <button class="btn ghost" id="addk" onclick="addKill()"
+          data-tip="WITNESS missed one? Add it, and clip it">+1 Kill</button>
       </div>
     </div>
   </section>
 
   <section class="tl">
-    <div class="tlhd"><div class="kick" style="margin-bottom:0">Match timeline</div><div class="tlmeta" id="tlmeta"></div></div>
-    <div class="rail2" id="timeline"><div class="baseline"></div><div class="tlempty" id="tlempty">No kills yet this session</div></div>
+    <div class="tlhd"><div class="kick" style="margin-bottom:0" id="tltitle">Match timeline</div><div class="tlmeta" id="tlmeta"></div></div>
+    <div class="rail2" id="timeline"><div class="baseline"></div><div class="tlempty" id="tlempty">No kills yet</div></div>
   </section>
 
   <section class="reels" id="reels" style="display:none">
@@ -2497,6 +2851,7 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
   <section class="recent">
     <div class="kick">Recent</div>
     <div class="feed" id="feed"><div class="empty">Waiting for kills&hellip;</div></div>
+    <button class="more" id="feedmore" onclick="moreFeed()" style="display:none"></button>
   </section>
 
   <div class="detect">
@@ -2505,13 +2860,18 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
       <div class="dval" id="detectval"><span class="dim">Not measured yet</span></div>
       <div class="dsub" id="detectsub">Press Benchmark to test OCR speed on this PC</div>
     </div>
-    <button class="benchbtn" id="benchbtn" onclick="runBench()">Benchmark</button>
+    <button class="benchbtn" id="benchbtn" onclick="runBench()"
+      data-tip="Time the text reader on this PC. Takes a few seconds">Benchmark</button>
   </div>
   <div class="ctrls">
-    <button class="mini" id="snd" onclick="toggleSound()">SOUND: OFF</button>
-    <button class="mini" id="autoplay" onclick="toggleAutoplay()">AUTO-PLAY: ON</button>
-    <button class="mini" id="upd" onclick="doUpdate()">Check for update</button>
-    <button class="mini" id="fs" onclick="goFull()">Full screen</button>
+    <button class="mini" id="snd" onclick="toggleSound()"
+      data-tip="A ding on this device for every kill">Sound: off</button>
+    <button class="mini" id="autoplay" onclick="toggleAutoplay()"
+      data-tip="Open each match reel here the moment it is ready">Auto-play: on</button>
+    <button class="mini" id="upd" onclick="doUpdate()"
+      data-tip="Look for a newer version. Never touches a running session">Check for update</button>
+    <button class="mini" id="fs" onclick="goFull()"
+      data-tip="Fill the screen. Esc to leave">Full screen</button>
   </div>
   <div class="hint" id="updmsg" style="color:var(--dim)"></div>
   <div class="hint" id="hint">iPad: tap Share &rarr; Add to Home Screen for full screen.
@@ -2521,68 +2881,76 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <div class="modal" id="modal">
   <video id="reelvid" controls playsinline></video>
   <div class="mlabel" id="mlabel"></div>
-  <button class="close" onclick="closeReel()">CLOSE</button>
+  <button class="close" onclick="closeReel()">Close</button>
 </div>
-<div class="modal" id="helpmodal">
-  <div class="settings help">
-    <h2>How to use</h2>
+<div class="uh" id="helpmodal">
+  <div class="uhbox">
+    <h2>How WITNESS works</h2>
     <h3>On your phone or iPad</h3>
     <p>Open <b class="addr" id="helpurl">this PC&rsquo;s IP address, port 8000</b> in Safari or Chrome on a phone or iPad on the same Wi-Fi. The WITNESS window on the PC shows the address under the header.</p>
-    <p class="m">Nothing loads? The first time WITNESS runs, Windows asks whether Python may use the network &mdash; allow <b>Private networks</b>. Set your Wi-Fi to Private too (Settings &rarr; Network &amp; internet &rarr; Wi-Fi &rarr; your network &rarr; Network profile type &rarr; Private). Turn off any VPN on the PC, or use the 192.168 address.</p>
+    <p class="m">Nothing loads? The first time WITNESS runs, Windows asks whether Python may use the network: allow <b>Private networks</b>. Set your Wi-Fi to Private too (Settings &rarr; Network &amp; internet &rarr; Wi-Fi &rarr; your network &rarr; Network profile type &rarr; Private). Turn off any VPN on the PC, or use the 192.168 address.</p>
     <h3>Kill counter + feed</h3>
-    <p>Kills are detected automatically from the game screen. The big number and the feed update within a second or two of each kill.</p>
+    <p>Kills are read off the game screen. The big number and the feed update within a second or two.</p>
+    <p class="m"><b>Downs</b> and <b>Elims</b> are counted the way the exfil screen counts them. <b>Precision</b> is how many downs were headshots, and those get the skull in the feed. An assist saves a clip and counts for nothing else.</p>
+    <h3>Match timeline</h3>
+    <p>The match you are in, spaced by when things happened: D down, E elim, F finisher, + added by hand, skull for a headshot. Hover one for the time. It starts over with the first kill after an exfil.</p>
+    <h3>+1 Kill</h3>
+    <p>WITNESS missed one? This counts it and clips it. If the exfil screen shows more than was counted, the difference is added for you.</p>
     <h3>Save clip</h3>
-    <p>Saves the last ~30 seconds manually &mdash; for a moment the detector missed or anything else worth keeping.</p>
+    <p>Saves the last 30 seconds by hand, for a moment the detector missed or anything else worth keeping.</p>
     <h3>Sound</h3>
     <p>This device dings on every kill. Tap the page once after opening it (browser rule), then use SOUND to toggle.</p>
     <h3>Screen staying awake</h3>
     <p>The same first tap starts a keep-awake trick so the screen doesn't auto-lock. If it still sleeps, set iPad Settings &rarr; Display &amp; Brightness &rarr; Auto-Lock to Never while playing.</p>
     <h3>Match highlights</h3>
     <p>About 30 seconds after you exfil, a highlight reel of that match pops up here: stat card, Play of the Game, then every clip.</p>
-    <p class="m">Two versions per match &mdash; clean, and one with an announcer voiceover. Both are tappable in the list.</p>
+    <p class="m">Two versions per match: clean, and one with an announcer voiceover. Both are tappable in the list.</p>
     <h3>Instant replays</h3>
     <p>Every kill clip appears here seconds after it saves. Tap to rewatch. Keeps the last 20.</p>
     <h3>Archive</h3>
-    <p>Past sessions never disappear: the Archive button lists every session with per-match recaps, all its reels and replays, and a "save" link to download any of them for sharing to the group chat.</p>
+    <p>Past sessions never disappear: the Archive lists every session with per-match recaps, all its reels and replays, and a "save" link to download any of them for sharing to the group chat.</p>
     <h3>Music on reels</h3>
     <p>Drop an mp3 into the <code>music</code> folder next to the app and reels get a soundtrack automatically.</p>
     <h3>Settings</h3>
-    <p>Every toggle applies to the running session immediately &mdash; no restart, no config file editing.</p>
+    <p>Four one-tap modes, then a switch for every feature. Changes apply to the running session, except the two marked for the next START. Your gamertag goes there too.</p>
     <h3>Where files go</h3>
-    <p class="m">Clips land in your OBS output folder under <code>Marathon Sessions/&lt;date&gt;/</code> &mdash; reels in <code>reels/</code>, plus a screenshot of each exfil screen. The session reel and recap are built when you stop; the match card and stats page go to the app folder&rsquo;s <code>stats/</code>. Vertical Shorts (<code>shorts/</code>) and the session montage are off until you turn them on in Settings.</p>
+    <p class="m">Clips land in your OBS output folder under <code>Marathon Sessions/&lt;date&gt;/</code>: reels in <code>reels/</code>, plus a screenshot of each exfil screen. The session reel and recap are built when you stop; the match card and stats page go to the app folder&rsquo;s <code>stats/</code>. Vertical Shorts (<code>shorts/</code>) and the session montage are off until you turn them on in Settings.</p>
   </div>
-  <div style="height:14px"></div>
-  <button class="close" onclick="closeHelp()">CLOSE</button>
+  <button class="close" onclick="closeHelp()">Close</button>
 </div>
+%%KIT%%
 <div class="modal" id="setmodal">
   <div class="settings">
     <h2>Settings</h2>
     <div id="setlist"></div>
-    <div class="savedmsg" id="savedmsg">Saved &mdash; applies immediately</div>
   </div>
-  <div style="height:14px"></div>
-  <button class="close" onclick="closeSettings()">CLOSE</button>
+  <div class="savedmsg" id="savedmsg" role="status">Saved</div>
+  <div style="height:8px"></div>
+  <button class="close" onclick="closeSettings()">Close</button>
 </div>
 <script>
   async function tick(){
     try{
       var asked = Date.now();
-      var r = await fetch('/status',{cache:'no-store'});
-      var d = await r.json();
+      var d;
+      try { d = await (await fetch('/status',{cache:'no-store'})).json(); }
+      catch(net){ showOffline(); setTimeout(tick, 1000); return; }
+      document.body.classList.remove('stale');
       if (d.count > lastCount && lastCount >= 0){ ding(); flashCount(); }
       lastCount = d.count;
       document.getElementById('count').textContent = d.count;
       var tags = Object.assign({}, d.tags || {});
       // DOWNS counts +1 presses too (server's count_events), like the desktop tiles
       if (typeof d.downs === 'number') tags.down = d.downs;
-      var maxTag = Math.max(1, tags.down||0, tags.precision||0, tags.finisher||0, tags.assist||0);
-      ['down','precision','finisher','assist'].forEach(function(t){
+      tags.elim = d.elims || 0;
+      var maxTag = Math.max(1, tags.down||0, tags.precision||0, tags.finisher||0, tags.elim);
+      ['down','precision','elim','finisher'].forEach(function(t){
         var v = tags[t] || 0;
         document.getElementById('t_'+t).textContent = v;
         document.getElementById('b_'+t).style.width = Math.round(v/maxTag*100) + '%';
       });
-      renderSpark(d.events || []);
-      renderTimeline(d.events || []);
+      renderSpark(d.timeline || [], d.elapsed || 0);
+      renderTimeline(d.timeline || [], d.match || 1);
       var st = document.querySelector('.status');
       st.className = 'status' + (d.running ? ' live' : '');
       document.getElementById('livepill').className = 'livepill' + (d.running ? ' on' : '');
@@ -2604,7 +2972,7 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
         // relaunch from here — replacing the process would kill the session
         // being watched, which is how two recaps were lost.
         if (d.update_changed){
-          m.textContent += '  —  RESTART WITNESS to apply';
+          m.textContent += '.  RESTART WITNESS to apply';
           m.style.color = 'var(--accent-light)';
         }
       }
@@ -2616,7 +2984,8 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
       ['clip', 'addk'].forEach(function(id){
         var b = document.getElementById(id);
         b.disabled = !d.running;
-        b.title = d.running ? '' : 'Press START first';
+        if (!b.dataset.live) b.dataset.live = b.dataset.tip;
+        b.dataset.tip = d.running ? b.dataset.live : 'Press START first';
       });
       if (d.version){ document.getElementById('ver').textContent = 'WITNESS \\u00b7 ' + d.version; }
       if (d.running && d.detect && typeof d.detect.fps === 'number'){
@@ -2709,17 +3078,10 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
       } else if (!runBusy){
         rb.className = 'runbtn' + (d.running ? ' on' : '');
         rb.textContent = d.running ? 'STOP' : 'START';
+        rb.dataset.tip = d.running ? 'End the session and build the recap'
+                                   : 'Start watching for kills';
       }
-      var feed = document.getElementById('feed');
-      if(!d.events.length){ feed.innerHTML = '<div class="empty">Waiting for kills...</div>'; }
-      else {
-        feed.innerHTML = d.events.map(function(e){
-          var sk = e.tag==='precision' ? '<img class="skull" src="/skull.png">' : '';
-          return '<div class="row '+e.tag+'"><span class="badge">'+e.tag+'</span>'+sk+
-                 '<span>'+e.text.replace(/</g,'&lt;')+'</span>'+
-                 '<span class="t">'+e.time+'</span></div>';
-        }).join('');
-      }
+      renderFeed(d.events || []);
       var reels = d.reels || [];
       var box = document.getElementById('reels');
       var sig = reels.map(function(r){ return r.i+r.label; }).join('|');
@@ -2752,8 +3114,39 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
         }
       } else { rbox.style.display='none'; }
       repSig = rsig;
-    }catch(err){ document.getElementById('statustext').textContent='OFFLINE'; }
+    }catch(err){ console.error(err); }
     setTimeout(tick, 1000);
+  }
+  // The PC stopped answering. The last numbers stay up but fade, and nothing on
+  // screen still claims to be live.
+  function showOffline(){
+    document.body.classList.add('stale');
+    document.querySelector('.status').className = 'status off';
+    document.getElementById('livepill').className = 'livepill';
+    document.getElementById('statustext').textContent = 'OFFLINE';
+    document.getElementById('sub').textContent = "Can't reach WITNESS on the PC. Retrying\\u2026";
+  }
+  var BADGE = {kill:'elim', manual_kill:'+1'}, feedSig = '', feedAll = false, FEED_SHORT = 8;
+  function moreFeed(){ feedAll = !feedAll; feedSig = ''; renderFeed(lastEvents); }
+  var lastEvents = [];
+  function renderFeed(events){
+    var feed = document.getElementById('feed');
+    var sig = events.map(function(e){ return e.time+e.tag+e.text+(e.hs?1:0); }).join('|');
+    if (sig === feedSig && events.length) return;
+    feedSig = sig; lastEvents = events;
+    var more = document.getElementById('feedmore'), extra = events.length - FEED_SHORT;
+    more.style.display = extra > 0 ? '' : 'none';
+    more.textContent = feedAll ? 'Show fewer' : 'Show ' + extra + ' older';
+    if (!feedAll) events = events.slice(0, FEED_SHORT);
+    if (!events.length){ feed.innerHTML = '<div class="empty">Waiting for kills\\u2026</div>'; return; }
+    feed.innerHTML = events.map(function(e){
+      var hs = e.hs || e.tag === 'precision';
+      return '<div class="row '+e.tag+(e.hs ? ' precision' : '')+'"><span class="badge">'+
+             (e.hs ? 'headshot' : (BADGE[e.tag] || e.tag))+'</span>'+
+             (hs ? '<img class="skull" src="/skull.png" alt="">' : '')+
+             '<span>'+e.text.replace(/</g,'&lt;')+'</span>'+
+             '<span class="t">'+e.time+'</span></div>';
+    }).join('');
   }
   var lastReels = -1, reelSig = '', repSig = '', lastCount = -1;
   // The desktop window (pywebview injects window.pywebview, sometimes after
@@ -2775,7 +3168,7 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
   // confirm kills visually, so the ding defaults off. The SOUND button
   // enables it and the choice sticks.
   var soundOn = localStorage.getItem('killSound') === 'on';
-  document.getElementById('snd').textContent = 'SOUND: ' + (soundOn ? 'ON' : 'OFF');
+  document.getElementById('snd').textContent = 'Sound: ' + (soundOn ? 'on' : 'off');
   function initAudio(){
     try {
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -2799,7 +3192,7 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
   function toggleSound(){
     soundOn = !soundOn;
     localStorage.setItem('killSound', soundOn ? 'on' : 'off');
-    document.getElementById('snd').textContent = 'SOUND: ' + (soundOn ? 'ON' : 'OFF');
+    document.getElementById('snd').textContent = 'Sound: ' + (soundOn ? 'on' : 'off');
     initAudio();
     if (soundOn) ding();  // audible confirmation it's unlocked + on
   }
@@ -2807,11 +3200,11 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
   // Auto-play new match reels in the modal (per device — leave it on for the
   // iPad, turn it off on the desktop so a reel doesn't pop up mid-session).
   var autoplayOn = localStorage.getItem('reelAutoplay') !== 'off';
-  document.getElementById('autoplay').textContent = 'AUTO-PLAY: ' + (autoplayOn ? 'ON' : 'OFF');
+  document.getElementById('autoplay').textContent = 'Auto-play: ' + (autoplayOn ? 'on' : 'off');
   function toggleAutoplay(){
     autoplayOn = !autoplayOn;
     localStorage.setItem('reelAutoplay', autoplayOn ? 'on' : 'off');
-    document.getElementById('autoplay').textContent = 'AUTO-PLAY: ' + (autoplayOn ? 'ON' : 'OFF');
+    document.getElementById('autoplay').textContent = 'Auto-play: ' + (autoplayOn ? 'on' : 'off');
   }
 
   function openReel(i, label){
@@ -2835,76 +3228,103 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
   }
 
   // --- settings panel ---
-  var MODE_DATA = [];
-  function modeIsActive(m, settings){
-    return Object.keys(m.set).every(function(k){ return settings[k] === m.set[k]; });
+  var MODE_DATA = [], SET = {};
+  // A switch that does nothing while another one is off shows faded.
+  var NEEDS = {overlay_multikill:'show_overlays', overlay_clip_saved:'show_overlays',
+    overlay_reel_ready:'show_overlays', heat_overlays:'heat_streaks', heat_callouts:'announcer_medals',
+    squad_stats:'capture_exfil_stats', loot_goblin_decal:'squad_stats', ignore_map_locations:'track_names',
+    reel_music_volume:'reel_music', shorts_labels:'make_shorts', witness_report_voice:'witness_report',
+    youtube_upload_montage:'make_montage', youtube_upload_session_reel:'make_session_reel',
+    youtube_upload_match_reels:'make_match_reels', youtube_upload_shorts:'make_shorts'};
+  function modeIsActive(m){
+    return Object.keys(m.set).every(function(k){ return SET[k] === m.set[k]; });
   }
-  async function applyMode(key){
-    var m = MODE_DATA.find(function(x){ return x.key === key; });
-    if (!m) return;
+  // Post, then show what the PC says it saved: a change that didn't stick must
+  // not look like it did.
+  async function postSettings(changes){
+    var ok = false;
     try {
-      await fetch('/config', {method:'POST', headers:{'Content-Type':'application/json'},
-                              body: JSON.stringify(m.set)});
-      var msg = document.getElementById('savedmsg');
-      msg.classList.add('show');
-      setTimeout(function(){ msg.classList.remove('show'); }, 1800);
-      openSettings();   // re-render switches + active-mode highlight
+      var r = await fetch('/config', {method:'POST', headers:{'Content-Type':'application/json'},
+                                      body: JSON.stringify(changes)});
+      var j = await r.json();
+      ok = r.ok && Object.keys(j.settings || {}).length > 0;
+      if (ok) SET = j.settings;
     } catch(e){}
+    var msg = document.getElementById('savedmsg');
+    msg.textContent = ok ? 'Saved' : "Not saved. Can't reach WITNESS on the PC";
+    msg.className = 'savedmsg show' + (ok ? '' : ' bad');
+    clearTimeout(postSettings.t);
+    postSettings.t = setTimeout(function(){ msg.classList.remove('show'); }, ok ? 1400 : 4000);
+    syncSettings();
+  }
+  function applyMode(key){
+    var m = MODE_DATA.find(function(x){ return x.key === key; });
+    if (m) postSettings(m.set);
+  }
+  function esc(t){ return String(t == null ? '' : t).replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function settingControl(key){
+    var val = SET[key], id = 'set_' + key, at = ' id="'+id+'" data-key="'+key+'" onchange="saveSetting(this)"';
+    if (typeof val === 'boolean')
+      return '<label class="switch"><input type="checkbox"'+at+'><span class="slider"></span></label>';
+    if (typeof val === 'string')
+      return '<input type="text" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="not set"'+at+'>';
+    if (key.indexOf('volume') !== -1)
+      return '<span style="display:flex;align-items:center;gap:10px"><input type="range" min="0" max="1" step="0.02"'+at+
+             ' oninput="document.getElementById(\\'v_'+key+'\\').textContent=(+this.value).toFixed(2)">'+
+             '<span id="v_'+key+'" style="width:34px;text-align:right"></span></span>';
+    return '<input type="number" step="0.5" min="0"'+at+'>';
+  }
+  function syncSettings(){
+    Object.keys(SET).forEach(function(k){
+      var el = document.getElementById('set_' + k);
+      if (!el || el === document.activeElement && el.type === 'text') return;
+      if (el.type === 'checkbox') el.checked = SET[k]; else el.value = SET[k];
+      var v = document.getElementById('v_' + k);
+      if (v) v.textContent = (+SET[k]).toFixed(2);
+      el.closest('.setrow').classList.toggle('idle', !!NEEDS[k] && SET[NEEDS[k]] === false);
+    });
+    MODE_DATA.forEach(function(m){
+      var b = document.getElementById('mode_' + m.key), on = modeIsActive(m);
+      if (b){ b.classList.toggle('active', on); b.setAttribute('aria-pressed', on); }
+    });
   }
   async function openSettings(){
-    try {
-      var r = await fetch('/config', {cache:'no-store'});
-      var d = await r.json();
-      MODE_DATA = d.modes || [];
-      var modes = MODE_DATA.map(function(m){
-        var on = modeIsActive(m, d.settings);
-        return '<div class="moderow"><button class="modebtn'+(on ? ' active' : '')+'"'+
-               ' onclick="applyMode(\\''+m.key+'\\')">'+m.label+'</button>'+
-               '<span class="modedesc">'+m.desc+'</span></div>';
-      }).join('');
-      if (modes) modes = '<div class="modehead">MODES — one tap, tweak after</div>'+modes+
-                         '<div class="modehead" style="margin-top:14px">EVERYTHING ELSE</div>';
-      var html = modes + d.meta.map(function(m){
-        var key = m[0], label = m[1], val = d.settings[key];
-        if (typeof val === 'boolean'){
-          return '<div class="setrow"><span>'+label+'</span>'+
-                 '<label class="switch"><input type="checkbox" data-key="'+key+'"'+
-                 (val ? ' checked' : '')+' onchange="saveSetting(this)">'+
-                 '<span class="slider"></span></label></div>';
-        }
-        if (key.indexOf('volume') !== -1){  // 0-1 range slider with live value
-          return '<div class="setrow"><span>'+label+'</span>'+
-                 '<span style="display:flex;align-items:center;gap:10px">'+
-                 '<input type="range" min="0" max="1" step="0.02" data-key="'+key+'" value="'+val+'"'+
-                 ' oninput="document.getElementById(\\'v_'+key+'\\').textContent=(+this.value).toFixed(2)"'+
-                 ' onchange="saveSetting(this)">'+
-                 '<span id="v_'+key+'" style="width:34px;text-align:right">'+(+val).toFixed(2)+'</span>'+
-                 '</span></div>';
-        }
-        return '<div class="setrow"><span>'+label+'</span>'+
-               '<input type="number" step="0.5" min="0" data-key="'+key+'" value="'+val+'"'+
-               ' onchange="saveSetting(this)"></div>';
-      }).join('');
-      document.getElementById('setlist').innerHTML = html;
-      document.getElementById('setmodal').classList.add('open');
-    } catch(e){}
+    var d;
+    try { d = await (await fetch('/config', {cache:'no-store'})).json(); } catch(e){ return; }
+    MODE_DATA = d.modes || []; SET = d.settings || {};
+    var label = {}, help = d.help || {};
+    (d.meta || []).forEach(function(m){ label[m[0]] = m[1]; });
+    var html = '<div class="modehead">Modes: one tap, tweak after</div>' + MODE_DATA.map(function(m){
+      return '<div class="moderow"><button class="modebtn" id="mode_'+m.key+'"'+
+             ' onclick="applyMode(\\''+m.key+'\\')">'+m.label+'</button>'+
+             '<span class="modedesc">'+esc(m.desc)+'</span></div>';
+    }).join('');
+    html += (d.groups || []).map(function(g){
+      var keys = g[1].filter(function(k){ return k in SET; });
+      return keys.length ? '<div class="setgroup">'+esc(g[0])+'</div>' + keys.map(function(k){
+        return '<div class="setrow"><label class="sl" for="set_'+k+'">'+esc(label[k] || k)+
+               (help[k] ? '<span class="sd">'+esc(help[k])+'</span>' : '')+'</label>'+
+               settingControl(k)+'</div>';
+      }).join('') : '';
+    }).join('');
+    document.getElementById('setlist').innerHTML = html;
+    syncSettings();
+    document.getElementById('setmodal').classList.add('open');
   }
   function closeSettings(){
     document.getElementById('setmodal').classList.remove('open');
+    if (location.hash === '#settings') history.replaceState(null, '', location.pathname);
   }
-  function openHelp(){ document.getElementById('helpmodal').classList.add('open'); }
-  function closeHelp(){ document.getElementById('helpmodal').classList.remove('open'); }
-  async function saveSetting(el){
-    var key = el.dataset.key;
-    var val = el.type === 'checkbox' ? el.checked : parseFloat(el.value);
-    try {
-      await fetch('/config', {method:'POST', headers:{'Content-Type':'application/json'},
-                              body: JSON.stringify(Object.fromEntries([[key, val]]))});
-      var m = document.getElementById('savedmsg');
-      m.classList.add('show');
-      setTimeout(function(){ m.classList.remove('show'); }, 1800);
-    } catch(e){}
+  function saveSetting(el){
+    var v = el.type === 'checkbox' ? el.checked : el.type === 'text' ? el.value.trim() : parseFloat(el.value);
+    if (typeof v === 'number' && isNaN(v)){ syncSettings(); return; }
+    var c = {}; c[el.dataset.key] = v;
+    postSettings(c);
   }
+  // the other pages link to /#settings
+  function openFromHash(){ if (location.hash === '#settings') openSettings(); }
+  addEventListener('hashchange', openFromHash); openFromHash();
 
   var runBusy = false, runWant = false, runPostedAt = 0, runStarting = false;
   async function toggleRun(){
@@ -2982,51 +3402,64 @@ PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
     el.classList.add('pop');
   }
 
-  // Kill tags (down/precision/finisher/assist) only — alerts/notices don't
-  // belong on the rate graph or the timeline.
-  var KILL_TAGS = {down:1, precision:1, finisher:1, assist:1};
-  function killEvents(events){
-    // events arrive newest-first; return oldest-first for left-to-right plots.
-    return events.filter(function(e){ return KILL_TAGS[e.tag]; }).reverse();
-  }
-
-  function renderSpark(events){
-    var kills = killEvents(events);
+  // Session pace: kills so far against real time, up to now. A flat stretch is
+  // a quiet stretch.
+  function renderSpark(marks, elapsed){
     var line = document.getElementById('sparkLine');
     var area = document.getElementById('sparkArea');
     var dot = document.getElementById('sparkDot');
-    var n = kills.length, W = 460, top = 14, bot = 84;
+    var W = 454, top = 14, bot = 84, n = marks.length;
     if (!n){ line.setAttribute('d',''); area.setAttribute('d',''); dot.style.display='none'; return; }
-    var pts = [];
-    for (var i=0;i<n;i++){
-      var x = n>1 ? i/(n-1)*W : 0;
-      var y = bot - ((i+1)/n)*(bot-top);   // cumulative kills, last point highest
-      pts.push([Math.round(x), Math.round(y)]);
-    }
-    var d = 'M' + pts.map(function(p){ return p[0]+','+p[1]; }).join(' L');
+    var end = Math.max(1, elapsed, marks[n-1].t), max = Math.max(1, marks[n-1].n);
+    var d = 'M0,'+bot, y = bot, x = 0;
+    marks.forEach(function(m){
+      var ny = Math.round(bot - m.n/max*(bot-top));
+      if (ny === y) return;
+      x = Math.round(m.t/end*W);
+      d += ' L'+x+','+y+' L'+x+','+ny; y = ny;
+    });
+    d += ' L'+W+','+y;
     line.setAttribute('d', d);
-    var last = pts[n-1], first = pts[0];
-    area.setAttribute('d', d + ' L'+last[0]+',90 L'+first[0]+',90 Z');
-    dot.setAttribute('cx', last[0]); dot.setAttribute('cy', last[1]); dot.style.display='';
+    area.setAttribute('d', d + ' L'+W+',90 L0,90 Z');
+    dot.setAttribute('cx', W); dot.setAttribute('cy', y); dot.style.display='';
   }
 
-  var TL_LETTER = {down:'D', precision:'P', finisher:'F', assist:'A'};
-  function renderTimeline(events){
-    var kills = killEvents(events);
+  // One match: the current one, or the last one until the next kill lands.
+  var TL_LETTER = {down:'D', precision:'P', finisher:'F', kill:'E', elim:'E', manual_kill:'+'};
+  var TL_NAME = {down:'Down', precision:'Precision', finisher:'Finisher', kill:'Elim', elim:'Elim',
+                 manual_kill:'Added by hand'};
+  var tlSig = '';
+  function renderTimeline(marks, match){
     var rail = document.getElementById('timeline');
-    var empty = document.getElementById('tlempty');
-    var meta = document.getElementById('tlmeta');
+    var last = marks.length ? marks[marks.length-1].m : match;
+    var show = marks.filter(function(m){ return m.m === last; });
+    var sig = last + ':' + match + ':' + rail.clientWidth + ':' +
+              show.map(function(m){ return m.t + m.tag + (m.hs?1:0); }).join();
+    if (sig === tlSig) return;
+    tlSig = sig;
     Array.prototype.slice.call(rail.querySelectorAll('.mk')).forEach(function(m){ m.remove(); });
-    var shown = kills.slice(-12);
-    if (!shown.length){ empty.style.display=''; meta.textContent=''; return; }
-    empty.style.display='none';
-    meta.textContent = kills.length + ' kill' + (kills.length===1?'':'s');
-    shown.forEach(function(e, i){
+    document.getElementById('tltitle').textContent = 'Match ' + last + (last < match ? ' (last)' : '');
+    document.getElementById('tlempty').style.display = show.length ? 'none' : '';
+    var meta = document.getElementById('tlmeta');
+    if (!show.length){ meta.textContent = ''; return; }
+    var t0 = show[0].t, span = show[show.length-1].t - t0;
+    meta.textContent = fmtElapsed(t0) + (span ? ' to ' + fmtElapsed(t0 + span) : '');
+    // Spaced by time, but never on top of each other: push right, then back.
+    var w = rail.clientWidth, pad = 26, gap = 39, room = w - 2*pad;
+    var tight = (show.length - 1) * gap > room;
+    if (tight) gap = Math.min(13, room / Math.max(1, show.length - 1));
+    rail.classList.toggle('tight', tight);
+    var xs = show.map(function(m){ return pad + (span ? (m.t - t0)/span*room : room/2); });
+    for (var i = 1; i < xs.length; i++) xs[i] = Math.max(xs[i], xs[i-1] + gap);
+    xs[xs.length-1] = Math.min(xs[xs.length-1], w - pad);
+    for (i = xs.length - 2; i >= 0; i--) xs[i] = Math.min(xs[i], xs[i+1] - gap);
+    show.forEach(function(m, i){
       var mk = document.createElement('div');
-      mk.className = 'mk ' + e.tag;
-      mk.style.left = ((i+0.5)/shown.length*100) + '%';
-      mk.textContent = TL_LETTER[e.tag] || '';
-      mk.title = (e.text||'') + '  ' + (e.time||'');
+      mk.className = 'mk ' + m.tag + (m.hs ? ' hs' : '');
+      mk.style.left = xs[i] + 'px';
+      if (m.hs) mk.innerHTML = '<img src="/skull.png" alt="">';
+      else mk.textContent = TL_LETTER[m.tag] || '';
+      mk.dataset.tip = (TL_NAME[m.tag] || m.tag) + (m.hs ? ', headshot' : '') + ' at ' + fmtElapsed(m.t);
       rail.appendChild(mk);
     });
   }
@@ -3120,6 +3553,7 @@ CLIPS_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
   .wrap { min-height:100vh; background:var(--ground); max-width:1240px; margin:0 auto;
     padding:calc(20px + env(safe-area-inset-top)) 26px calc(120px + env(safe-area-inset-bottom)); }
   .top { display:flex; align-items:center; gap:13px; margin-bottom:18px; flex-wrap:wrap; }
+  .top img { height:32px; }
   .wm { font-weight:800; letter-spacing:.16em; font-size:15px; }
   .nav { display:flex; gap:4px; flex-wrap:wrap; }
   .nav a { font:500 12.5px var(--ui); color:var(--muted); padding:6px 10px;
@@ -3149,7 +3583,7 @@ CLIPS_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
     color:#fff; font:800 11px var(--mono); padding:2px 7px; border-radius:20px; }
   .hd { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
   .who { font:800 17px var(--ui); }
-  .who.none { color:var(--dim); font-weight:600; font-style:italic; }
+  .who.none { color:var(--dim); font:500 13px var(--ui); }
   .clock { font:500 11.5px var(--mono); color:var(--muted); }
   .chips { display:flex; gap:5px; flex-wrap:wrap; margin:7px 0; }
   .chip { font:700 10px var(--ui); letter-spacing:.08em; padding:3px 8px;
@@ -3200,32 +3634,40 @@ CLIPS_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
   dialog video { width:100%; display:block; border-radius:14px 14px 0 0; background:#000; }
   dialog .db { padding:12px 16px; display:flex; gap:10px; align-items:center;
     justify-content:space-between; flex-wrap:wrap; }
-  @media (max-width:720px){ .card { grid-template-columns:1fr; } }
+  .trim input.bad { border-color:var(--danger); color:var(--danger); }
+  .trim .len { color:var(--sec); font:600 11.5px var(--mono); }
+  @media (max-width:720px){ .card { grid-template-columns:1fr; }
+    .wrap { padding-left:16px; padding-right:16px; padding-bottom:calc(200px + env(safe-area-inset-bottom)); }
+    .top { flex-wrap:wrap; } .nav { order:3; width:100%; }
+    .dock { padding-left:16px; padding-right:16px; } .dock .inner { gap:8px 12px; }
+    .dock input[type=text] { min-width:0; flex:1 1 40%; } .dock .count { width:100%; } }
 </style></head><body><div class="wrap">
   <div class="top">
-    <span class="wm">WITNESS</span>
+    <img src="/skull.png" alt=""><span class="wm">WITNESS</span>
     <nav class="nav">
       <a href="/">Live</a><a href="/clips" class="on">Clips</a>
       <a href="/stats">Stats</a><a href="/archive">Archive</a>
+      <a href="/#settings">Settings</a>
     </nav>
+    %%HELPBTN%%
   </div>
   <h1>Clip viewer</h1>
   <p class="sub" id="sub">Loading&hellip;</p>
   <div class="bar">
-    <button class="mini" onclick="pickAll(1)">Select all</button>
-    <button class="mini" onclick="pickAll(0)">Select none</button>
-    <button class="mini" onclick="pickKills()">Only real kills</button>
-    <button class="mini" onclick="pickHuman()">Only ones I flagged</button>
-    <button class="mini" onclick="trimToKills()">Auto-trim to the action</button>
-    <button class="mini" onclick="load()">Reload</button>
+    <button class="mini" onclick="pickAll(1)" data-tip="Put every clip in the reel">Select all</button>
+    <button class="mini" onclick="pickAll(0)" data-tip="Start from nothing">Select none</button>
+    <button class="mini" onclick="pickKills()" data-tip="Clips where you downed someone">Only real kills</button>
+    <button class="mini" onclick="pickHuman()" data-tip="Clips you saved or added by hand">Only ones I flagged</button>
+    <button class="mini" onclick="trimToKills()" data-tip="Cut every clip to its kills: 6 seconds before, 4 after">Auto-trim to the action</button>
+    <button class="mini" onclick="load()" data-tip="Read the folder again. Clears your picks and trims">Reload</button>
   </div>
   <div id="list"><p class="empty">Loading clips&hellip;</p></div>
 </div>
 
 <dialog id="player"><video id="vid" controls preload="metadata"></video>
   <div class="db"><span class="msg" id="pmsg"></span>
-    <span><button class="mini" onclick="useIn()">Set IN here</button>
-    <button class="mini" onclick="useOut()">Set OUT here</button>
+    <span><button class="mini" onclick="useIn()" data-tip="Start the clip at this moment (I)">Set IN here</button>
+    <button class="mini" onclick="useOut()" data-tip="End the clip at this moment (O)">Set OUT here</button>
     <button class="mini" onclick="document.getElementById('player').close()">Close</button></span>
   </div></dialog>
 
@@ -3237,14 +3679,14 @@ CLIPS_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
   <label class="ck"><input type="checkbox" id="opt_trans" checked> Transitions</label>
   <label class="ck"><input type="checkbox" id="opt_chy" checked> Names on clips</label>
   <label class="ck"><input type="checkbox" id="opt_ann"> Announcer</label>
-  <button class="mini go" id="exp" onclick="doExport()">Export reel</button>
+  <button class="mini go" id="exp" onclick="doExport()" data-tip="Render the ticked clips, in order, into one video">Export reel</button>
   <span class="msg" id="emsg"></span>
 </div></div>
 
 <script>
 // ?s=<session> comes from the Archive's "Pick clips" link; no ?s= = the latest.
 // The server checks the name (only a real session folder resolves).
-var CLIPS = [], curr = -1,
+var CLIPS = [], curr = -1, exporting = false,
     SESSION = new URLSearchParams(location.search).get('s') || 'latest';
 
 function esc(s){ return String(s==null?"":s).replace(/&/g,"&amp;")
@@ -3280,10 +3722,6 @@ function render(){
       var pct = c.duration ? (e.t/c.duration*100) : 0;
       return '<i class="mk'+(e.manual?' man':'')+'" style="left:'+pct+'%">'+
              '<span>'+esc(e.label)+'</span></i>'; }).join('');
-    var a = c.ss===""?0:parseFloat(c.ss), b = c.to===""?(c.duration||0):parseFloat(c.to);
-    var reg = (c.duration && (c.ss!==""||c.to!=="")) ?
-      '<i class="region" style="left:'+(a/c.duration*100)+'%;width:'+
-      (Math.max(0,(b-a))/c.duration*100)+'%"></i>' : '';
     return '<div class="card'+(c.pick?' sel':'')+'">'+
       '<div class="thumbwrap" onclick="play('+i+')">'+
         (c.pick?'<span class="ord">'+order+'</span>':'')+
@@ -3296,33 +3734,63 @@ function render(){
         '<span class="clock">'+esc(c.clock)+'  ·  '+fmt(c.duration)+'</span></div>'+
         '<div class="chips">'+chips+'</div>'+
         '<div class="summary">'+esc(c.summary)+'</div>'+
-        '<div class="track">'+reg+marks+'</div>'+
+        '<div class="track" id="tr'+i+'"><i class="region"></i>'+marks+'</div>'+
         '<div class="trim">Trim'+
           ' <input type="number" step="0.5" min="0" placeholder="in" value="'+esc(c.ss)+
-            '" oninput="setIn('+i+',this.value)">to'+
+            '" id="in'+i+'" aria-label="start, seconds" oninput="setIn('+i+',this.value)">to'+
           ' <input type="number" step="0.5" min="0" placeholder="out" value="'+esc(c.to)+
-            '" oninput="setOut('+i+',this.value)">sec'+
-          ' <button class="mini" onclick="clearT('+i+')">Full clip</button>'+
-          ' <button class="mini" onclick="trimOne('+i+')">To the action</button>'+
+            '" id="out'+i+'" aria-label="end, seconds" oninput="setOut('+i+',this.value)">sec'+
+          ' <span class="len" id="len'+i+'"></span>'+
+          ' <button class="mini" data-tip="Undo the trim" onclick="clearT('+i+')">Full clip</button>'+
+          ' <button class="mini" data-tip="6 seconds before the first kill to 4 after the last" onclick="trimOne('+i+')">To the action</button>'+
         '</div>'+
         '<div class="row2">'+
           '<label class="ck"><input type="checkbox" '+(c.pick?'checked':'')+
             ' onchange="setPick('+i+',this.checked)"> In the reel</label>'+
-          '<button class="mini" onclick="move('+i+',-1)">&uarr; Earlier</button>'+
-          '<button class="mini" onclick="move('+i+',1)">&darr; Later</button>'+
+          '<button class="mini" data-tip="Move it up in the reel" onclick="move('+i+',-1)">&uarr; Earlier</button>'+
+          '<button class="mini" data-tip="Move it down in the reel" onclick="move('+i+',1)">&darr; Later</button>'+
         '</div>'+
       '</div></div>';
   }).join('');
   document.getElementById('list').innerHTML = html ||
     '<p class="empty">No clips in this session yet.</p>';
-  var n = CLIPS.filter(function(c){return c.pick;}).length;
-  document.getElementById('cnt').textContent = n+' selected';
-  document.getElementById('exp').disabled = n===0;
+  CLIPS.forEach(function(c,i){ showTrim(i); });
+  showTotal();
+}
+
+/* [start, end] in seconds, or null when the numbers can't be a clip. */
+function cut(c){
+  var a = c.ss==="" ? 0 : parseFloat(c.ss),
+      b = c.to==="" ? (c.duration||0) : parseFloat(c.to);
+  if (c.duration) b = Math.min(b, c.duration);
+  if (isNaN(a) || isNaN(b)) return null;
+  return (b > a || (!c.duration && c.to==="")) ? [a, b] : null;
+}
+/* Redraws one clip's trim in place. Typing used to rebuild the whole list, which
+   threw the cursor out of the box after every digit. */
+function showTrim(i){
+  var c=CLIPS[i], k=cut(c), trimmed=c.ss!==""||c.to!=="";
+  var reg=document.querySelector('#tr'+i+' .region'), show=trimmed&&k&&c.duration;
+  reg.style.display = show ? '' : 'none';
+  if (show){ reg.style.left=(k[0]/c.duration*100)+'%';
+             reg.style.width=((k[1]-k[0])/c.duration*100)+'%'; }
+  document.getElementById('len'+i).textContent =
+    !k ? 'ends before it starts' : (trimmed && k[1]>k[0] ? fmt(k[1]-k[0]) : '');
+  ['in','out'].forEach(function(n){
+    document.getElementById(n+i).classList.toggle('bad', !k); });
+}
+function showTotal(){
+  var picks=CLIPS.filter(function(c){return c.pick;}), bad=false;
+  var secs=picks.reduce(function(t,c){ var k=cut(c); if(!k){bad=true; return t;}
+    return t+Math.max(0,k[1]-k[0]); },0);
+  document.getElementById('cnt').textContent = picks.length+' selected'+
+    (secs ? ' \u00b7 '+fmt(secs) : '');
+  document.getElementById('exp').disabled = !picks.length || bad || exporting;
 }
 
 function setPick(i,v){ CLIPS[i].pick=v; render(); }
-function setIn(i,v){ CLIPS[i].ss=v; render(); }
-function setOut(i,v){ CLIPS[i].to=v; render(); }
+function setIn(i,v){ CLIPS[i].ss=v; showTrim(i); showTotal(); }
+function setOut(i,v){ CLIPS[i].to=v; showTrim(i); showTotal(); }
 function clearT(i){ CLIPS[i].ss=""; CLIPS[i].to=""; render(); }
 function pickAll(v){ CLIPS.forEach(function(c){c.pick=!!v;}); render(); }
 function pickKills(){ CLIPS.forEach(function(c){c.pick=c.downs>0;}); render(); }
@@ -3349,7 +3817,7 @@ function play(i){
   var v=document.getElementById('vid');
   v.src='/api/play?s='+encodeURIComponent(SESSION)+'&f='+encodeURIComponent(c.rel);
   document.getElementById('pmsg').textContent =
-    (c.victim||'no name read')+' — '+c.summary;
+    (c.victim ? c.victim+': ' : '')+c.summary;
   document.getElementById('player').showModal();
   if(c.events && c.events.length){ v.currentTime=Math.max(0,c.events[0].t-5); }
 }
@@ -3360,13 +3828,25 @@ function useIn(){ if(curr<0) return;
 function useOut(){ if(curr<0) return;
   CLIPS[curr].to=+document.getElementById('vid').currentTime.toFixed(1); render(); }
 
+document.addEventListener('keydown', function(e){
+  if (!document.getElementById('player').open || e.ctrlKey || e.metaKey) return;
+  var k=e.key.toLowerCase(), v=document.getElementById('vid');
+  if (k==='i') useIn(); else if (k==='o') useOut();
+  else if (k===' ' && e.target.tagName!=='BUTTON' && e.target!==v){
+    if (v.paused) v.play(); else v.pause(); e.preventDefault(); }
+});
+/* Closing the player (Esc included) must stop the sound. */
+document.getElementById('player').addEventListener('close', function(){
+  document.getElementById('vid').pause(); });
+
 function doExport(){
   var picks = CLIPS.filter(function(c){return c.pick;}).map(function(c){
     return {rel:c.rel, ss:c.ss===""?null:parseFloat(c.ss),
             to:c.to===""?null:parseFloat(c.to)}; });
   if(!picks.length) return;
   var b=document.getElementById('exp'), m=document.getElementById('emsg');
-  b.disabled=true; m.textContent='starting…';
+  exporting=true; b.disabled=true; m.textContent='starting…';
+  function done(){ exporting=false; showTotal(); }
   fetch('/export',{method:'POST',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({session:SESSION, clips:picks, opts:{
       name:document.getElementById('name').value,
@@ -3376,19 +3856,64 @@ function doExport(){
       chyrons:document.getElementById('opt_chy').checked,
       announcer:document.getElementById('opt_ann').checked}})})
    .then(function(r){return r.json();}).then(function(j){
-     if(!j.ok){ m.textContent=j.error||'failed'; b.disabled=false; return; }
+     if(!j.ok){ m.textContent=j.error||'failed'; done(); return; }
      /* A render takes minutes, so follow the recap banner like the rebuild
         button does rather than leaving the page looking stuck. */
      var poll=setInterval(function(){
        fetch('/status',{cache:'no-store'}).then(function(r){return r.json();})
         .then(function(s){ var rc=s.recap||{};
           if(rc.note) m.textContent=rc.note;
-          if(rc.status==='ready'){ clearInterval(poll); b.disabled=false;
-            m.textContent=(rc.note||'done')+' — see the Archive'; }
-          else if(rc.status==='error'){ clearInterval(poll); b.disabled=false; }
+          if(rc.status==='ready'){ clearInterval(poll); done();
+            m.textContent=(rc.note||'done')+'. It is in the Archive'; }
+          else if(rc.status==='error'){ clearInterval(poll); done(); }
         }).catch(function(){}); },2000);
-   }).catch(function(e){ m.textContent='failed: '+e; b.disabled=false; });
+   }).catch(function(e){ m.textContent='failed: '+e; done(); });
 }
 
 load();
-</script></body></html>"""
+</script>%%KIT%%%%HELP%%</body></html>"""
+
+_ARCHIVE_HELP = _help_panel("How the Archive works", """
+<p>Every session you have recorded, newest first. Open one to see its matches, the WITNESS Report and every reel it made.</p>
+<h3>Watch and share</h3>
+<p>Tap a name to watch it. <b>Save</b> downloads it, ready for the group chat.</p>
+<h3>Upload to YouTube</h3>
+<p>Sends that one video from the PC to your channel. It keeps going if you leave the page, and the button turns into the link. Needs the one-time setup in <code>YOUTUBE.md</code>.</p>
+<h3>Pick clips</h3>
+<p>Opens that night in the clip viewer so you can cut your own reel.</p>
+<h3>Rebuild reels</h3>
+<p>Renders the reels again from the clips on disk. Use it when a recap failed or was interrupted. The clips themselves are never changed.</p>""")
+
+_STATS_HELP = _help_panel("How Stats works", """
+<p>Everything here is read off the exfil screen, so it is the game's own count.</p>
+<h3>Career</h3>
+<p>Your totals over every match WITNESS saw end.</p>
+<h3>Record</h3>
+<p>Exfils against deaths, from the EXFILTRATED and ELIMINATED headers. A match whose header couldn't be read is left out.</p>
+<h3>Squad leaderboard</h3>
+<p>You and anyone you have run with, ranked by loot. LOOT HOG goes to the top.</p>
+<h3>Menace report</h3>
+<p>Who you put down and who put you down, read off the kill feed. It needs your gamertag, which you can set in Settings.</p>
+<h3>Turn any of it off</h3>
+<p class="m">Settings, under Detection: exfil stats, squad stats and name tracking each have a switch.</p>""")
+
+_CLIPS_HELP = _help_panel("How the clip viewer works", """
+<p>Pick the clips you want, trim them, press <b>Export reel</b>. The original clips are never changed.</p>
+<h3>Picking</h3>
+<p>Clips with a real down, and ones you flagged with +1 or Save clip, start ticked. The number on a clip is its place in the reel. Earlier and Later move it.</p>
+<h3>Trimming</h3>
+<p>The red marks are where each kill lands. <b>To the action</b> cuts from 6 seconds before the first to 4 after the last. Type seconds for anything else, or open the clip and use <b>Set IN here</b> and <b>Set OUT here</b>.</p>
+<p class="m">In the player: <code>I</code> sets IN, <code>O</code> sets OUT, <code>Space</code> plays and pauses.</p>
+<h3>Exporting</h3>
+<p>The bar at the bottom shows how long the reel will run. It renders on the PC in the background and lands in the Archive.</p>""")
+
+
+def _fill(page: str, help_html: str = "") -> str:
+    return (page.replace("%%HELPBTN%%", _HELP_BTN).replace("%%KIT%%", UI_KIT)
+            .replace("%%HELP%%", help_html))
+
+
+PAGE = _fill(PAGE)
+ARCHIVE_PAGE = _fill(ARCHIVE_PAGE, _ARCHIVE_HELP)
+STATS_PAGE = _fill(STATS_PAGE, _STATS_HELP)
+CLIPS_PAGE = _fill(CLIPS_PAGE, _CLIPS_HELP)

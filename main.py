@@ -1833,9 +1833,10 @@ def _handle_kill(cfg, ev, s, on_count=None):
                     _fire_heat(cfg, s, hev, delay=i * 2.3)
             except Exception as e:
                 print(f"  [heat] error: {e}")
-        if should_overlay(cfg, ev.raw_line) and not s.get("clutch"):
-            print("  -> HEADSHOT (skull popup)")
-            show_overlay(cfg)
+        if s["web"] is not None:
+            s["web"].record_precision(ev.raw_line)
+        if should_overlay(cfg, ev.raw_line):
+            _headshot_skull(cfg, s, now)
         _queue_coalesce(cfg, s, tag, count, now, raw_line=ev.raw_line)
         return
     if s.get("clutch") and counts_as_kill:
@@ -1892,9 +1893,19 @@ def _handle_kill(cfg, ev, s, on_count=None):
 
     _queue_coalesce(cfg, s, tag, count, now, raw_line=ev.raw_line)
 
-    if should_overlay(cfg, ev.raw_line) and not s.get("clutch"):
-        print("  -> HEADSHOT (skull popup)")
-        show_overlay(cfg)
+    if should_overlay(cfg, ev.raw_line):
+        _headshot_skull(cfg, s, now)
+
+
+def _headshot_skull(cfg, s, now) -> None:
+    """One skull per headshot. The live loop's overlay watcher and _handle_kill
+    both ask for it, a frame or two apart, and each launched its own process:
+    two skulls stacked on every precision down. Whoever sees it first wins."""
+    if s.get("clutch") or now - s.get("_skull_at", -1e9) < 1.5:
+        return
+    s["_skull_at"] = now
+    print("  -> HEADSHOT (skull popup)")
+    show_overlay(cfg)
 
 
 def _queue_coalesce(cfg, s, tag, count, now, raw_line: str = "") -> None:
@@ -2103,7 +2114,7 @@ def _fire_heat(cfg, s, ev, delay: float = 0.0):
         return
     if s["web"] is not None:
         try:
-            s["web"].notice(f"{ev.label} · streak {ev.streak}", "clutch")
+            s["web"].notice(f"{ev.label} · streak {ev.streak}", "streak")
         except Exception:
             pass
     if cfg.get("heat_overlays", True) and cfg.get("show_overlays", True):
@@ -2502,6 +2513,8 @@ def _maybe_capture_exfil(cfg, engine, lines, s, now):
         mb = getattr(exfil_stats, "MATCH_BREAK", None)
         if mb:
             s["session_tags"].append(mb)
+        if s["web"] is not None and hasattr(s["web"], "match_break"):
+            s["web"].match_break()
         if stats_d:
             # stats_d always holds "outcome" by now, so it is never empty: an
             # unread panel must not count as an audit (canary) or log a blank
@@ -2977,10 +2990,8 @@ def _run_live_inner(cfg: dict, dry_run: bool = False, stop_event=None, on_count=
                         _check_clutch(cfg, engine, s, loop_start)
 
                     if overlay_det is not None and not blocked and not s.get("clutch"):
-                        oev = overlay_det.process_frame(lines, now=loop_start)
-                        if oev:
-                            print("  -> HEADSHOT (skull popup)")
-                            show_overlay(cfg)
+                        if overlay_det.process_frame(lines, now=loop_start):
+                            _headshot_skull(cfg, s, time.monotonic())
 
                     _check_manual_kill(cfg, s, on_count)
                     _check_manual_clip(s)

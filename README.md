@@ -130,7 +130,8 @@ screen -> OCR -> detector -> OBS replay save -> clips, reels, shorts, dashboard
 - **Scoreboard-checked counting**: the exfil screen's own numbers check the
   kill count every match, and downs or Runner Elims the detector missed are
   credited from the game's panel. Double kills count as two (stacked popups
-  are counted, not just seen).
+  are counted, not just seen), and an elim that lands while the down is still
+  on screen counts too.
 - **Killstreaks**: FIRST BLOOD, HEATING UP, ON FIRE, RAMPAGE, MENACE, APEX,
   plus SHARPSHOOTER for precision chains: on-screen toasts, voiced call-outs,
   and a live streak chip on the dashboard. Streaks persist until you die.
@@ -342,7 +343,8 @@ python -m pip install -r requirements.txt
 Edit `config.yaml`:
 
 - `obs.password`: from OBS setup step 2.
-- `gamertag`: your exact in-game name. It ships blank, which turns off the
+- `gamertag`: your exact in-game name (or type it into the dashboard's
+  Settings). It ships blank, which turns off the
   Menace Report, kill-name chyrons and streamer alerts; the console reminds
   you once.
 - `announcer_player_name` (optional): how the announcer says your name.
@@ -354,7 +356,8 @@ Edited `config.yaml` while WITNESS is open? Press **STOP**, then **START**:
 the window app re-reads it at every START. `web_port`, `web_lan` and
 `web_dashboard` need WITNESS closed and reopened.
 
-Feature toggles (reels, music, announcer, shorts, montage, coalesce window…)
+Your gamertag and every feature toggle (reels, music, announcer, shorts,
+montage, coalesce window…)
 can be changed **live from the dashboard's Settings panel**, with no restart
 and no file editing. Dashboard changes persist to `settings_override.yaml`,
 which wins over `config.yaml`.
@@ -377,7 +380,7 @@ you if needed (`obs.auto_launch`).
 Wi-Fi, tap the page once (unlocks the kill ding), and play. If it won't
 load: allow Python on **Private networks** when Windows Firewall asks, set
 your Wi-Fi's network profile to Private, and turn off any VPN on the PC. The
-dashboard's **How to use** button explains every feature in-app. Prefer an
+**?** button on each dashboard page explains what's on it. Prefer an
 app? See [`ios/`](ios/README.md).
 
 **It keeps itself updated**: on every launch (window app or console) WITNESS

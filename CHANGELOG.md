@@ -36,6 +36,19 @@ The first version meant for people other than its author.
 - Detection: kills traded on the death screen count, missed Runner Elims are
   credited from the exfil panel, and a slow disk check no longer stalls
   detection.
+- Detection: an elim, finisher or second down that lands while the last popup
+  is still fading counts right away. It used to wait for the text to clear and
+  was often lost. `popup_chain: false` brings the old behaviour back.
+- One skull per headshot. Precision downs used to stack two.
+- The last-one-standing check and the name reader grab only their corner of the
+  screen.
+- Career stats count a match once when both stats files logged it.
+- Dashboard: an Elims bar, a Precision bar that moves, a match timeline spaced
+  by real time, and an OFFLINE state that stops claiming to be live. Settings
+  are grouped and explained, with the toggles that used to need config.yaml,
+  gamertag included. Hover labels and a "?" panel on every page.
+- Clip viewer: typing a trim keeps the cursor, and the bar shows how long the
+  reel will run.
 - `tts_online` switch for the Microsoft neural voice (on by default), and
   SECURITY.md lists every host the app and its libraries contact.
 - A version number, this changelog, a contributing guide and a bug-report
